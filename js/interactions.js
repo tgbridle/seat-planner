@@ -555,19 +555,45 @@ function positionCard() {
 
 // Puts a floating panel below an element if there's room on screen,
 // otherwise above it.
+// Stays inside the part of the screen you can see, which shrinks when a
+// phone's keyboard is up; if it can't fit either side, it covers the element.
 function placeNear(panel, anchor) {
   const r = anchor.getBoundingClientRect();
+  const { top: viewTop, height: viewH } = visibleArea();
+  panel.style.maxHeight = viewH - 16 + "px";
   const w = panel.offsetWidth, h = panel.offsetHeight;
+  const minTop = viewTop + 8, maxTop = viewTop + viewH - h - 8;
   let top = r.bottom + 8;
-  if (top + h > window.innerHeight - 8 && r.top - h - 8 > 8) top = r.top - h - 8;
+  if (top > maxTop) top = clamp(r.top - h - 8, minTop, maxTop); // above it, but always on screen
   const left = clamp(r.left + r.width / 2 - w / 2, 8, document.documentElement.clientWidth - w - 8);
   panel.style.left = left + window.scrollX + "px";
   panel.style.top = top + window.scrollY + "px";
+}
+
+// The part of the window not hidden by a phone's on-screen keyboard.
+function visibleArea() {
+  const vv = window.visualViewport;
+  return vv && vv.scale < 1.01 ? { top: vv.offsetTop, height: vv.height } : { top: 0, height: window.innerHeight };
 }
 
 // Pressing anywhere else closes the card (and keeps the name typed).
 document.addEventListener("pointerdown", e => {
   if (ui.cardGuestId && !e.target.closest("#card, #picker, [data-guest]")) closeCard();
 });
-panelEl.addEventListener("scroll", positionCard);
-window.addEventListener("resize", positionCard);
+panelEl.addEventListener("scroll", () => { positionCard(); positionPicker(); });
+window.addEventListener("resize", () => { positionCard(); positionPicker(); });
+// The keyboard opening or closing changes how much of the screen shows.
+// Where the keyboard covers the page rather than shrinking it (iPhones),
+// fit the app into what's left, so the top bar stays on screen.
+function fitApp() {
+  const app = document.querySelector(".app");
+  const { top, height } = visibleArea();
+  const covered = height < window.innerHeight - 1;
+  app.style.top = covered ? top + "px" : "";
+  app.style.height = covered ? height + "px" : "";
+}
+if (window.visualViewport) {
+  const onView = () => { fitApp(); positionCard(); positionPicker(); };
+  visualViewport.addEventListener("resize", onView);
+  visualViewport.addEventListener("scroll", onView);
+}

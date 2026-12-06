@@ -60,7 +60,7 @@ function renderStats(p) {
   const conflictsBtn = document.getElementById("conflictsBtn");
   conflictsBtn.hidden = n === 0;
   document.getElementById("conflictsText").textContent = `${plural(n, "seating conflict")} · Review`;
-  renderSheetSummary(total, unseated, n);
+  renderTabSummary(unseated, n);
 }
 
 // Venue capacity, with places left (or how many over) for the guest total.
@@ -201,14 +201,14 @@ document.addEventListener("pointerdown", e => {
 // Selects a table and brings it into view, on the floor and in the list.
 function focusTable(tableId) {
   if (!tableId) return;
-  sheet.set("peek"); // on phones, get the list out of the way to show the floor
+  views.show("plan"); // on phones, switch to the table plan
   selectTable(tableId);
   const table = findTable(store.plan, tableId);
   if (table) viewport.reveal(box(table));
-  // Side panel: scroll the list to it too. (On phones the list is tucked
-  // away, and should open at the top next time.)
+  // Side panel: scroll the list to it too. (On phones the list is on its
+  // own tab, and should open at the top next time.)
   const group = listEl.querySelector(`.group[data-table="${tableId}"]`);
-  if (group && !sheet.active) group.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (group && !views.active) group.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // ================= Tables on the floor =================
@@ -416,7 +416,7 @@ function renderGroup(table) {
     tableListDrag(handle, group, table.id);
     // On phones, selecting a table brings up its options in place of the
     // list, so a tap in the list mustn't do that.
-    group.addEventListener("pointerdown", () => { if (!sheet.active) selectTable(table.id); });
+    group.addEventListener("pointerdown", () => { if (!views.active) selectTable(table.id); });
     dropTarget(group, { tableId: table.id });
     tname.title = "Click to rename table";
     tname.addEventListener("click", () => editTableName(tname, table.id));

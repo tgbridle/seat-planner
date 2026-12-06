@@ -54,12 +54,12 @@ function needMoreTables(left, seated) {
   flashAddTable();
   const start = seated ? `Seated ${seated}. ` : "";
   toast(`${start}${plural(left, "guest")} still ${left === 1 ? "needs" : "need"} a seat. Add more tables first.`,
-    { label: "Add tables", run: () => { sheet.set("peek"); addTablesMenu.open(); } });
+    { label: "Add tables", run: () => { views.show("plan"); addTablesMenu.open(); } });
 }
 
 // Makes the "Add table" button pulse for a few seconds.
 function flashAddTable() {
-  sheet.set("peek"); // on phones, get the list out of the way so it's visible
+  views.show("plan"); // on phones, switch to the table plan so it's visible
   const button = document.querySelector(".add-table");
   button.classList.remove("attention");
   void button.offsetWidth; // restart the animation if it's already running
@@ -187,7 +187,7 @@ function openGuestListDialog() {
       const open = () => {
         closeDialog();
         if (table) focusTable(table.id);
-        else sheet.set("half"); // phones: unseated guests are only in the list
+        else views.show("list"); // phones: unseated guests are only in the list
         openCard(guest.id, table ? "floor" : "panel");
       };
       tr.addEventListener("click", open);

@@ -22,7 +22,7 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - Set the venue capacity and see how many places are left.
 - Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
 - Explore a sample wedding, share a view-only link, and send feedback.
-- On phones, the guest list is a panel that slides up over the floor plan, so you can drag guests straight onto tables.
+- On phones, "Table plan" and "Guest list" tabs switch between the floor plan and the guest list, each using the whole screen.
 
 ## Current limits
 
@@ -51,7 +51,7 @@ Plain HTML, CSS and JavaScript, with no framework and no build step.
 | `js/interactions.js` | Dragging (mouse and finger), renaming, the guest card |
 | `js/picker.js` | The guest search box ("Add guest", choosing preferences) |
 | `js/add-tables.js` | Adding several tables at once |
-| `js/sheet.js` | The pull-up guest list on phones |
+| `js/views.js` | The Table plan and Guest list tabs on phones |
 | `js/events-ui.js` | Switching events, backups, the "Saved" indicator |
 | `js/import.js` | Importing a guest list from a spreadsheet |
 | `js/share.js` | Share links and the view-only mode |

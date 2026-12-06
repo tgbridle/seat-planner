@@ -4,9 +4,12 @@
 //     new, or move anyone already in the plan who isn't here yet
 //   - picking the other person for a seating preference
 // Typing filters the list. Up/Down arrows move, Enter chooses, Escape closes.
+// A new name typed into "Add guest" is kept when you tap away or close it,
+// so there's no extra button to press (Escape still cancels).
 
 const pickerEl = document.getElementById("picker");
 let pickerAnchor = null;
+let pickerKeep = null; // adds the typed name as a new guest, if there is one
 
 // options:
 //   title        heading
@@ -20,7 +23,7 @@ function openSearch(anchor, { title, placeholder, newGuest, candidates, heading,
   pickerAnchor = anchor;
 
   const head = el("div", "card-head");
-  head.append(el("span", "card-title", title), iconButton("icon-btn small", "×", "Close", closePicker));
+  head.append(el("span", "card-title", title), iconButton("icon-btn small", "×", "Close", () => closePicker(true)));
 
   const input = el("input", "input");
   Object.assign(input, { type: "search", placeholder, maxLength: 120, autocomplete: "off" });
@@ -85,6 +88,15 @@ function openSearch(anchor, { title, placeholder, newGuest, candidates, heading,
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePicker(); }
   });
 
+  // Keeps a new name typed in "Add guest". Not when it's exactly someone
+  // already in the plan: then they were searching, not adding.
+  pickerKeep = newGuest && (() => {
+    const typed = cleanText(input.value);
+    if (!typed || allGuests(store.plan).some(g => g.name.toLowerCase() === typed.toLowerCase())) return;
+    newGuest(typed);
+    toast(`Added ${typed}`, { label: "Undo", run: () => store.undo() });
+  });
+
   pickerEl.replaceChildren(head, input, list);
   pickerEl.hidden = false;
   fill();
@@ -112,11 +124,15 @@ function openPicker(anchor, target, source) {
   });
 }
 
-function closePicker() {
+// keep: add a new name that was typed (tapping away, or the ×).
+function closePicker(keep = false) {
   if (pickerEl.hidden) return;
+  const save = keep && pickerKeep;
   pickerEl.hidden = true;
   pickerEl.replaceChildren();
   pickerAnchor = null;
+  pickerKeep = null;
+  if (save) save();
 }
 
 const describeWhere = found => (found.table ? { where: found.table.name, unseated: false } : { where: "Unseated", unseated: true });
@@ -155,7 +171,7 @@ function positionPicker() {
   else closePicker();
 }
 
-// Pressing anywhere else closes it.
+// Pressing anywhere else closes it, keeping a new name that was typed.
 document.addEventListener("pointerdown", e => {
-  if (!pickerEl.hidden && !pickerEl.contains(e.target) && !(pickerAnchor && pickerAnchor.contains(e.target))) closePicker();
+  if (!pickerEl.hidden && !pickerEl.contains(e.target) && !(pickerAnchor && pickerAnchor.contains(e.target))) closePicker(true);
 });

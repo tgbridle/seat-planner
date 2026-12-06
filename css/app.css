@@ -68,8 +68,15 @@ button:disabled { cursor: default; }
 
 .serif { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; }
 
-/* The app fills the window: top bar, then the floor and the guest list. */
+/* The app fills the window: top bar, then the floor and the guest list.
+   It's pinned in place so the top bar never scrolls away, even when a
+   phone's keyboard opens (main.js shrinks it to fit above the keyboard). */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .app {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -672,7 +679,8 @@ button:disabled { cursor: default; }
 }
 
 /* ---------- Add guest picker: new guest, or move someone here ---------- */
-.picker { width: 300px; padding: 12px; }
+.picker { width: 300px; padding: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.picker .picker-list { flex: 0 1 auto; min-height: 0; } /* shrinks to fit above a phone's keyboard */
 .picker .card-head { margin-bottom: 10px; }
 .picker-list {
   list-style: none;
@@ -1286,8 +1294,8 @@ button:disabled { cursor: default; }
 .file-row .hint { margin: 0; }
 .link-btn { padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
 
-/* ---------- Pull-up guest list (phones) ---------- */
-.sheet-head { display: none; }
+/* ---------- Phones: Table plan / Guest list tabs ---------- */
+.view-switch { display: none; }
 
 @media (max-width: 860px) {
   /* One row: event name on the left; undo, redo, share and your plans on the right */
@@ -1302,56 +1310,56 @@ button:disabled { cursor: default; }
   .save-status .text, .btn-text { display: none; }
   .popover.right { right: 0; left: auto; translate: none; }
   .popover.centered { max-width: calc(100vw - 16px); }
+  /* Your events: lined up with the event name, so it stays on screen */
+  #eventMenu { left: -4px; translate: none; width: max-content; max-width: calc(100vw - 16px); }
 
-  /* The floor fills the screen; the guest list slides up over it */
-  .layout { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .stage { grid-area: 1 / 1; }
-  .panel {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 36;
-    height: 64px;
-    border-left: none;
-    border-top: 1px solid var(--line);
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -10px 30px rgba(40, 30, 15, 0.14);
-    transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.28s;
-  }
-  .panel.dragging-sheet { transition: none; }
-  body[data-sheet="peek"] .panel { overflow: hidden; }
-  .table-bar-open .panel { transform: translateY(110%); } /* a table's options take its place */
-  .stats { position: static; }
-
-  .sheet-head {
-    position: sticky;
-    top: 0;
-    z-index: 3;
+  .view-switch {
+    flex: none;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    height: 64px;
-    padding: 8px 16px 0;
+    gap: 4px;
+    padding: 6px 12px;
     background: var(--card);
     border-bottom: 1px solid var(--line);
-    cursor: grab;
-    touch-action: none; /* dragging the bar moves the panel */
-    user-select: none;
+    position: relative;
+    z-index: 39;
   }
-  .sheet-grip { width: 40px; height: 5px; border-radius: 999px; background: var(--line); }
-  .sheet-summary { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; }
-  .sheet-summary strong { font-weight: 600; }
-  .sum-unseated { color: var(--danger); }
-  .sum-conflicts { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; border-radius: 999px; background: var(--danger-soft); color: var(--danger); font-weight: 600; font-size: 0.85rem; }
-  .sum-conflicts svg { width: 14px; height: 14px; }
-  .sum-ok { color: var(--ok); }
+  .view-switch button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    border-radius: 10px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .view-switch button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+  .tab-count { display: inline-flex; gap: 4px; }
+  .tab-count:empty { display: none; }
+  .tab-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 20px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: var(--card);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    justify-content: center;
+  }
+  .tab-badge.conflict { background: var(--danger-soft); color: var(--danger); }
+  .tab-badge svg { width: 12px; height: 12px; }
 
-  .zoom { bottom: 76px; } /* above the guest list bar */
-  .toast { bottom: 80px; }
+  /* One at a time, each with the whole screen */
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .panel { border-left: none; }
+  .stats { position: static; } /* scrolls away, so the list gets the room */
+  body:not([data-view="list"]) .panel { display: none; }
+  body[data-view="list"] .stage { display: none; }
 }
-
 
 /* ---------- Notes bubble (hover over a guest with notes) ---------- */
 .note-tip {

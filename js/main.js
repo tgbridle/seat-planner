@@ -50,7 +50,7 @@ document.getElementById("saveCopy").addEventListener("click", () => {
   toast("Saved to your events. You can edit it now.");
 });
 
-sheet.set("peek");
+views.show("plan");
 
 // ----- Keyboard -----
 // Ctrl+Z / Ctrl+Y undo and redo, except while typing (where the browser's

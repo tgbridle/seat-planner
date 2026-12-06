@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <!-- Only run code and styles from this site, the spreadsheet library and
        Google Fonts, and only send data to Google Forms (for feedback).
        A safety net in case a shared plan contains anything nasty. -->
@@ -66,6 +66,12 @@
     </div>
   </header>
 
+  <!-- Phones: one at a time, so each gets the whole screen -->
+  <nav class="view-switch" role="tablist" aria-label="View">
+    <button id="planTab" role="tab" aria-selected="true">Table plan</button>
+    <button id="listTab" role="tab" aria-selected="false">Guest list <span class="tab-count" id="listTabCount"></span></button>
+  </nav>
+
   <div class="layout">
     <main class="stage">
       <div id="floor" class="floor"><div id="room" class="room"></div></div>
@@ -99,11 +105,6 @@
     </main>
 
     <aside class="panel" id="panel">
-      <!-- Phones: the bar you drag or tap to pull the guest list up -->
-      <div class="sheet-head" id="sheetHead" role="button" tabindex="0" aria-expanded="false" aria-label="Guest list">
-        <span class="sheet-grip" aria-hidden="true"></span>
-        <div class="sheet-summary" id="sheetSummary"></div>
-      </div>
       <div class="stats">
         <div class="stats-top">
           <div class="stats-main">
@@ -160,7 +161,7 @@
 <script src="js/interactions.js"></script>
 <script src="js/picker.js"></script>
 <script src="js/add-tables.js"></script>
-<script src="js/sheet.js"></script>
+<script src="js/views.js"></script>
 <script src="js/events-ui.js"></script>
 <script src="js/import.js"></script>
 <script src="js/share.js"></script>

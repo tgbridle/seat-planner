@@ -18,7 +18,7 @@ const viewport = (() => {
   const KEEP_VISIBLE = 220;  // screen pixels of the plan that stay in view
   const FIT_PAD = 48;        // space around the plan when fitting it
   const phone = matchMedia("(max-width: 860px)");
-  const bottomPad = () => (phone.matches ? 80 : FIT_PAD); // phones: clear of the guest list bar
+  const bottomPad = () => (phone.matches ? 80 : FIT_PAD); // phones: clear of the zoom buttons
   const TOP_PAD = 72;        // room for the "Add table" button
 
   const floor = document.getElementById("floor");
