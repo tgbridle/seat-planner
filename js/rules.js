@@ -99,6 +99,39 @@ function conflictFixes({ rule, a, b }) {
   return fixes;
 }
 
+// For auto-seating: the best table with a free seat for this guest (one
+// where people they should sit with already are, never one with someone
+// they should be kept apart from), or null if there's nowhere.
+function tableWithRoomFor(plan, guestId) {
+  const tableOf = id => { const found = locateGuest(plan, id); return found && found.table; };
+  const partners = types => new Set(rulesFor(plan, guestId)
+    .filter(r => types.includes(r.type)).map(r => tableOf(otherGuestId(r, guestId))).filter(Boolean));
+  const avoid = partners(["differentTable"]);
+  const want = partners(["sameTable", "nextTo"]);
+  const options = plan.tables.filter(t => freeSeats(t) > 0 && !avoid.has(t));
+  return options.find(t => want.has(t)) || options[0] || null;
+}
+
+// For auto-seating: the best empty seat at a table for this guest: beside
+// anyone they should sit next to, and not beside anyone they shouldn't.
+function bestSeatAt(plan, table, guestId) {
+  const mine = rulesFor(plan, guestId);
+  const near = type => new Set(mine.filter(r => r.type === type).map(r => otherGuestId(r, guestId)));
+  const friends = near("nextTo"), avoid = near("notNextTo");
+  let best = -1, bestScore = -Infinity;
+  table.seats.forEach((g, i) => {
+    if (g) return;
+    let score = 0;
+    for (const j of neighbourSeats(table, i)) {
+      const n = table.seats[j];
+      if (n && friends.has(n.id)) score += 10;
+      if (n && avoid.has(n.id)) score -= 10;
+    }
+    if (score > bestScore) { best = i; bestScore = score; }
+  });
+  return best;
+}
+
 // A good table to move a guest to, other than `excludeId`: one where
 // someone they should sit with already is, otherwise one with a free seat.
 // Never a table with someone they should be kept apart from.

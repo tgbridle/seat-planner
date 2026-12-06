@@ -207,11 +207,25 @@ function addGuest(tableId, seatIndex, name) {
   return id;
 }
 
+// Deletes a guest from the plan entirely.
 function removeGuest(guestId) {
   store.commit(p => {
     const found = locateGuest(p, guestId);
     if (found) takeOut(found);
   });
+}
+
+// The × beside a name: a seated guest goes back to the unseated guest
+// list; someone already unseated is deleted (with an Undo, in case).
+function unseatOrRemove(guestId) {
+  const found = locateGuest(store.plan, guestId);
+  if (!found) return;
+  if (found.table) {
+    moveGuest(guestId, { tableId: null });
+    return;
+  }
+  removeGuest(guestId);
+  toast(`Removed ${found.guest.name}`, { label: "Undo", run: () => store.undo() });
 }
 
 function renameGuest(guestId, name) {
@@ -254,38 +268,44 @@ function addTable(shape, near) {
   return id;
 }
 
-// Spot to the right of a table, for splitting.
-const beside = table => ({ x: table.x + geometry(table).width, y: table.y });
-
-// Two tables, with the guests and the seats shared between them.
-// Returns the new table's id.
-function splitTableAndGuests(tableId) {
-  let id;
+// Several tables at once, as a neat grid in clear space to the right of
+// the existing tables (or around `near` if the floor is empty). A single
+// table goes in the nearest free spot to `near` instead.
+// One undo step. Returns the new tables' ids.
+function addTables(count, shape, seatCount, near) {
+  const ids = [];
   store.commit(p => {
-    const index = p.tables.findIndex(t => t.id === tableId);
-    const table = p.tables[index];
-    const guests = guestsOf(table);
-    const keep = Math.ceil(guests.length / 2);
-    const seatsA = Math.ceil(table.seats.length / 2);
-    const seatsB = Math.max(1, table.seats.length - seatsA);
-    table.seats = padSeats(guests.slice(0, keep), seatsA);
-    const created = newTable(p, table.shape, seatsB);
-    created.seats = padSeats(guests.slice(keep), seatsB);
-    Object.assign(created, findFreeSpot(p, created, beside(table)));
-    p.tables.splice(index + 1, 0, created);
-    id = created.id;
+    const bounds = contentBounds(p);
+    const cols = Math.ceil(Math.sqrt(count));
+    const rows = Math.ceil(count / cols);
+    for (let i = 0; i < count; i++) {
+      const table = newTable(p, shape, seatCount);
+      const g = geometry(table);
+      const col = i % cols, row = Math.floor(i / cols);
+      if (count === 1) {
+        Object.assign(table, findFreeSpot(p, table, near));
+      } else {
+        const left = bounds ? bounds.right + 3 * MARGIN : near.x - (cols * (g.width + MARGIN)) / 2;
+        const top = bounds ? bounds.top : near.y - (rows * (g.height + MARGIN)) / 2;
+        table.x = snap(left + g.cx + col * (g.width + MARGIN));
+        table.y = snap(top + g.cy + row * (g.height + MARGIN));
+      }
+      p.tables.push(table);
+      ids.push(table.id);
+    }
   });
-  return id;
+  return ids;
 }
 
-// A second, empty table of the same size next to this one; guests stay put.
-function splitTable(tableId) {
+// An empty copy of a table (same shape and seats), placed beside it.
+// Returns the new table's id.
+function duplicateTable(tableId) {
   let id;
   store.commit(p => {
     const index = p.tables.findIndex(t => t.id === tableId);
     const table = p.tables[index];
     const created = newTable(p, table.shape, table.seats.length);
-    Object.assign(created, findFreeSpot(p, created, beside(table)));
+    Object.assign(created, findFreeSpot(p, created, { x: table.x + geometry(table).width, y: table.y }));
     p.tables.splice(index + 1, 0, created);
     id = created.id;
   });
@@ -332,6 +352,35 @@ function reorderTable(tableId, anchorId, after) {
     const [table] = p.tables.splice(p.tables.findIndex(t => t.id === tableId), 1);
     p.tables.splice(p.tables.findIndex(t => t.id === anchorId) + (after ? 1 : 0), 0, table);
   });
+}
+
+// Seats everyone on the unseated list who fits, in the free seats that
+// best suit their seating preferences. Returns { seated, left }: how many
+// were seated and how many still need a seat.
+function autoSeatUnseated() {
+  let seated = 0, left = 0;
+  store.commit(p => {
+    for (const guest of [...p.unseated]) {
+      const table = tableWithRoomFor(p, guest.id);
+      if (!table) { left++; continue; }
+      p.unseated.splice(p.unseated.indexOf(guest), 1);
+      table.seats[bestSeatAt(p, table, guest.id)] = guest;
+      seated++;
+    }
+  });
+  return { seated, left };
+}
+
+// Everyone at a table goes back to the unseated list; the table stays.
+// Returns how many moved.
+function clearTable(tableId) {
+  const count = guestsOf(findTable(store.plan, tableId)).length;
+  store.commit(p => {
+    const table = findTable(p, tableId);
+    p.unseated.push(...guestsOf(table));
+    table.seats = table.seats.map(() => null);
+  });
+  return count;
 }
 
 // ----- Notes and seating preferences -----

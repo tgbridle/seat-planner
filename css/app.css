@@ -1235,55 +1235,213 @@ button:disabled { cursor: default; }
   .row { min-height: 44px; }
 }
 
-/* ---------- Phones: tabs switch between the floor and the list ---------- */
-.view-switch { display: none; }
-.tab-count:empty { display: none; }
-.tab-count {
-  min-width: 20px;
-  margin-left: 4px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--danger);
-  color: var(--card);
-  font-size: 0.75rem;
+/* ---------- Table menu groups ---------- */
+/* Shape, seats and actions each stay in one piece when the menu wraps. */
+.menu-group { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; }
+
+/* ---------- Add tables (the arrow beside "Add table") ---------- */
+.add-tables { width: 320px; padding: 6px 12px 12px; }
+.add-tables .shape-picker { margin: 4px 0 6px; }
+.add-tables .shape-opt[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.stepper-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.stepper-label { flex: 1; min-width: 110px; font-weight: 500; }
+.stepper { display: flex; align-items: center; gap: 2px; }
+.stepper .icon-btn { border: 1px solid var(--line); }
+.stepper-input {
+  width: 52px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
 }
+.stepper-input::-webkit-inner-spin-button, .stepper-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper-input:focus { outline: none; border-color: var(--accent); }
+.quick-picks { display: flex; gap: 6px; width: 100%; justify-content: flex-end; }
+.chip.quick { padding: 3px 12px; font-weight: 600; cursor: pointer; }
+.chip.quick.active { background: var(--accent); color: var(--card); }
+.suggest {
+  display: block;
+  width: 100%;
+  margin: 4px 0 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+}
+.suggest:hover { background: var(--accent-soft); }
+.add-go { width: 100%; margin-top: 8px; padding: 10px; }
+
+/* ---------- Import: paste box ---------- */
+.paste-box { margin-top: 14px; min-height: 150px; resize: vertical; font: inherit; line-height: 1.5; }
+.or-divider { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--faint); font-size: 0.8rem; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.file-row { display: flex; align-items: center; gap: 12px; }
+.file-row .hint { margin: 0; }
+.link-btn { padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
+
+/* ---------- Pull-up guest list (phones) ---------- */
+.sheet-head { display: none; }
 
 @media (max-width: 860px) {
-  .topbar, .layout { grid-template-columns: minmax(0, 1fr); }
-  .layout { grid-template-rows: minmax(0, 1fr); }
-  .topbar-main { grid-template-columns: auto minmax(0, 1fr); padding: 8px 12px 0; }
-  .topbar-main .spacer { display: none; }
-  .topbar-side { justify-content: center; padding: 4px 12px 8px; }
-  .panel { border-left: none; }
-  .stats { position: static; } /* scrolls away, so the list gets the whole screen */
+  /* One row: event name on the left; undo, redo, share and your plans on the right */
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .topbar-main { grid-template-columns: minmax(0, 1fr); padding: 6px 0 6px 12px; }
+  .brand, .topbar-main .spacer, .event > span:first-child { display: none; }
+  .event { grid-template-columns: minmax(0, auto) auto; justify-content: start; }
+  .event-name { font-size: 1.2rem; max-width: 100%; padding: 0 2px; }
+  .topbar-side { padding: 6px 10px 6px 0; gap: 0; }
+  .topbar-side .icon-btn { width: 36px; height: 36px; }
+  .topbar .btn { width: 36px; height: 36px; padding: 0; border: none; background: none; } /* icon only, kept light */
   .save-status .text, .btn-text { display: none; }
-  .popover.right { right: auto; left: 50%; translate: -50% 0; }
+  .popover.right { right: 0; left: auto; translate: none; }
+  .popover.centered { max-width: calc(100vw - 16px); }
 
-  .view-switch {
-    flex: none;
+  /* The floor fills the screen; the guest list slides up over it */
+  .layout { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .stage { grid-area: 1 / 1; }
+  .panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 36;
+    height: 64px;
+    border-left: none;
+    border-top: 1px solid var(--line);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -10px 30px rgba(40, 30, 15, 0.14);
+    transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.28s;
+  }
+  .panel.dragging-sheet { transition: none; }
+  body[data-sheet="peek"] .panel { overflow: hidden; }
+  .table-bar-open .panel { transform: translateY(110%); } /* a table's options take its place */
+  .stats { position: static; }
+
+  .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
     display: flex;
-    gap: 4px;
-    padding: 6px 12px;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 64px;
+    padding: 8px 16px 0;
     background: var(--card);
     border-bottom: 1px solid var(--line);
+    cursor: grab;
+    touch-action: none; /* dragging the bar moves the panel */
+    user-select: none;
   }
-  .view-switch button {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 38px;
-    border-radius: 10px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .view-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-  body[data-view="floor"] .panel { display: none; }
-  body[data-view="list"] .stage { display: none; }
+  .sheet-grip { width: 40px; height: 5px; border-radius: 999px; background: var(--line); }
+  .sheet-summary { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; }
+  .sheet-summary strong { font-weight: 600; }
+  .sum-unseated { color: var(--danger); }
+  .sum-conflicts { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; border-radius: 999px; background: var(--danger-soft); color: var(--danger); font-weight: 600; font-size: 0.85rem; }
+  .sum-conflicts svg { width: 14px; height: 14px; }
+  .sum-ok { color: var(--ok); }
+
+  .zoom { bottom: 76px; } /* above the guest list bar */
+  .toast { bottom: 80px; }
 }
 
-@media (max-width: 520px) {
-  .brand { display: none; }
-  .topbar-main { grid-template-columns: minmax(0, 1fr); }
-  .event-name { max-width: 70vw; }
+
+/* ---------- Notes bubble (hover over a guest with notes) ---------- */
+.note-tip {
+  position: fixed;
+  z-index: 120;
+  max-width: 260px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+}
+.note-tip strong { display: block; margin-bottom: 2px; font-weight: 600; }
+
+/* ---------- Tables can't overlap ---------- */
+.table-wrap.blocked .surface { border: 2px dashed var(--danger); box-shadow: 0 0 0 6px var(--danger-soft); }
+
+/* The red badge on a table is a button: it shows that table's conflicts */
+button.conflict-badge { cursor: pointer; border: none; }
+button.conflict-badge:hover { filter: brightness(1.1); transform: scale(1.08); }
+
+/* ---------- "Add table" pulses when more tables are needed ---------- */
+@keyframes attention {
+  0% { box-shadow: var(--shadow), 0 0 0 0 rgba(176, 141, 87, 0.7); }
+  70% { box-shadow: var(--shadow), 0 0 0 16px rgba(176, 141, 87, 0); }
+  100% { box-shadow: var(--shadow), 0 0 0 0 rgba(176, 141, 87, 0); }
+}
+.add-table.attention { animation: attention 1.2s ease-out 3; }
+.add-table.attention .add-table-main, .add-table.attention .choose-shape { background: var(--ink); }
+
+/* ---------- Guest list panel additions ---------- */
+.stats-actions { flex-direction: column; }
+.auto-seat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 4px);
+  margin: 2px 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--card);
+  font-weight: 600;
+}
+.auto-seat:hover { opacity: 0.88; }
+.auto-seat svg { width: 16px; height: 16px; }
+.unseated-title { white-space: nowrap; }
+
+.group-foot { display: flex; align-items: center; justify-content: space-between; }
+.clear-table { opacity: 0; color: var(--muted); }
+.group:hover .clear-table, .group.selected .clear-table, .clear-table:focus-visible { opacity: 1; }
+.clear-table:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.clear-table:disabled { visibility: hidden; }
+@media (hover: none) { .clear-table { opacity: 0.7; } }
+
+/* ---------- Full guest list ---------- */
+.dialog.wide { width: min(780px, calc(100vw - 32px)); }
+.gl-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 10px; }
+.gl-controls .input[type="search"] { flex: 1 1 200px; }
+.gl-filters { display: flex; gap: 4px; }
+.gl-sort { width: auto; }
+.gl-wrap { max-height: min(52vh, 480px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.gl-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.gl-table th {
+  position: sticky;
+  top: 0;
+  padding: 8px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--muted);
+}
+.gl-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.gl-table tr:last-child td { border-bottom: none; }
+.gl-table tbody tr { cursor: pointer; }
+.gl-table tbody tr:hover, .gl-table tbody tr:focus-visible { background: var(--accent-soft); outline: none; }
+.gl-name { font-weight: 500; white-space: nowrap; }
+.gl-name .warn-mark { vertical-align: -3px; margin-left: 6px; }
+.gl-unseated { color: var(--danger); }
+.gl-note { color: var(--muted); }
+.gl-empty { text-align: center; }
+.see-all { display: inline-block; margin-top: 12px; }
+@media (max-width: 560px) {
+  .gl-table th:nth-child(3), .gl-table td:nth-child(3) { display: none; } /* notes: tap a guest to see them */
 }

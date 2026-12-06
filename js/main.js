@@ -36,22 +36,13 @@ document.getElementById("redo").addEventListener("click", () => store.redo());
 document.getElementById("shareBtn").addEventListener("click", openShareDialog);
 document.getElementById("importBtn").addEventListener("click", startImport);
 document.getElementById("capacityBtn").addEventListener("click", editCapacity);
-document.getElementById("conflictsBtn").addEventListener("click", openConflictsDialog);
+document.getElementById("conflictsBtn").addEventListener("click", () => openConflictsDialog());
+document.getElementById("guestListBtn").addEventListener("click", openGuestListDialog);
 const feedbackBtn = document.getElementById("feedbackBtn");
 feedbackBtn.hidden = !feedbackReady();
 feedbackBtn.addEventListener("click", openFeedbackDialog);
 document.getElementById("addTable").addEventListener("click", () => focusTable(addTable(null, viewport.visibleCentre())));
 
-// The arrow next to "Add table" opens the shapes; picking one adds that table.
-const shapeMenu = bindPopover(document.getElementById("chooseShape"), document.getElementById("shapeMenu"));
-for (const shape of SHAPES) {
-  const option = iconButton("shape-opt", ICONS[shape], "Add a " + SHAPE_NAMES[shape].toLowerCase() + " table", () => {
-    shapeMenu.close();
-    focusTable(addTable(shape, viewport.visibleCentre()));
-  });
-  option.append(SHAPE_NAMES[shape]);
-  document.getElementById("shapePicker").append(option);
-}
 
 document.getElementById("saveCopy").addEventListener("click", () => {
   store.saveSharedCopy();
@@ -59,19 +50,7 @@ document.getElementById("saveCopy").addEventListener("click", () => {
   toast("Saved to your events. You can edit it now.");
 });
 
-// ----- Phones: floor plan or guest list -----
-// On narrow screens only one shows at a time (see .view-switch in app.css).
-
-function showView(view) {
-  document.body.dataset.view = view;
-  document.getElementById("floorTab").setAttribute("aria-pressed", String(view === "floor"));
-  document.getElementById("listTab").setAttribute("aria-pressed", String(view === "list"));
-  closePicker();
-  if (view === "floor") viewport.refresh(); // it couldn't measure itself while hidden
-}
-document.getElementById("floorTab").addEventListener("click", () => showView("floor"));
-document.getElementById("listTab").addEventListener("click", () => showView("list"));
-showView("floor");
+sheet.set("peek");
 
 // ----- Keyboard -----
 // Ctrl+Z / Ctrl+Y undo and redo, except while typing (where the browser's

@@ -17,6 +17,8 @@ const viewport = (() => {
   const MIN_ZOOM_CAP = 0.5;  // you can always zoom out at least this far
   const KEEP_VISIBLE = 220;  // screen pixels of the plan that stay in view
   const FIT_PAD = 48;        // space around the plan when fitting it
+  const phone = matchMedia("(max-width: 860px)");
+  const bottomPad = () => (phone.matches ? 80 : FIT_PAD); // phones: clear of the guest list bar
   const TOP_PAD = 72;        // room for the "Add table" button
 
   const floor = document.getElementById("floor");
@@ -35,7 +37,7 @@ const viewport = (() => {
   // The zoom that fits these bounds on screen.
   function fitZoom(b) {
     const { w, h } = size();
-    return Math.min((w - 2 * FIT_PAD) / (b.right - b.left), (h - TOP_PAD - FIT_PAD) / (b.bottom - b.top));
+    return Math.min((w - 2 * FIT_PAD) / (b.right - b.left), (h - TOP_PAD - bottomPad()) / (b.bottom - b.top));
   }
 
   function minZoom() {
@@ -92,7 +94,7 @@ const viewport = (() => {
     const { w, h } = size();
     view.z = clamp(fitZoom(b), LOWEST_ZOOM, 1);
     view.x = (w - (b.right - b.left) * view.z) / 2 - b.left * view.z;
-    view.y = TOP_PAD + (h - TOP_PAD - FIT_PAD - (b.bottom - b.top) * view.z) / 2 - b.top * view.z;
+    view.y = TOP_PAD + (h - TOP_PAD - bottomPad() - (b.bottom - b.top) * view.z) / 2 - b.top * view.z;
     apply();
   }
 
@@ -103,7 +105,7 @@ const viewport = (() => {
     const top = r.top * view.z + view.y, bottom = r.bottom * view.z + view.y;
     let dx = 0, dy = 0;
     if (left < FIT_PAD) dx = FIT_PAD - left; else if (right > w - FIT_PAD) dx = Math.max(w - FIT_PAD - right, FIT_PAD - left);
-    if (top < TOP_PAD) dy = TOP_PAD - top; else if (bottom > h - FIT_PAD) dy = Math.max(h - FIT_PAD - bottom, TOP_PAD - top);
+    if (top < TOP_PAD) dy = TOP_PAD - top; else if (bottom > h - bottomPad()) dy = Math.max(h - bottomPad() - bottom, TOP_PAD - top);
     if (dx || dy) panBy(dx, dy);
   }
 

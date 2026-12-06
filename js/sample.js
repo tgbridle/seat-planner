@@ -1,7 +1,7 @@
 "use strict";
 // A made-up wedding to explore the planner with: 36 guests, five tables,
-// a few seating preferences (three of them broken, to show how conflicts
-// look and get fixed), some notes, and a handful of people still to seat.
+// a few seating preferences (one of them broken, to show how a conflict
+// looks and gets fixed), some notes, and a handful of people still to seat.
 
 function createSamplePlan() {
   const g = name => newGuest(name);
@@ -25,11 +25,11 @@ function createSamplePlan() {
 
   const rule = (type, a, b) => ({ id: uid(), type, a: people[a].id, b: people[b].id });
   const rules = [
-    rule("nextTo", "Emma Clarke", "James Okafor"),          // kept
-    rule("sameTable", "Grace Okafor", "Daniel Okafor"),     // kept
-    rule("differentTable", "Peter Clarke", "Ruth Clarke"),  // broken: both at Family
-    rule("sameTable", "Leo Martin", "Mia Rossi"),           // broken: a couple on different tables
-    rule("notNextTo", "Mark Evans", "Rachel Kim"),          // broken: sitting side by side
+    rule("nextTo", "Emma Clarke", "James Okafor"),          // met
+    rule("sameTable", "Grace Okafor", "Daniel Okafor"),     // met
+    rule("nextTo", "Rachel Kim", "Mark Evans"),             // met
+    rule("differentTable", "Leo Martin", "Kate Murphy"),    // met
+    rule("differentTable", "Peter Clarke", "Ruth Clarke"),  // broken: both at Family (the one conflict)
     rule("sameTable", "Ava Thompson", "Noah Thompson"),     // both still to be seated
   ];
 

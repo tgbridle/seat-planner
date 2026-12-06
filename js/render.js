@@ -60,8 +60,7 @@ function renderStats(p) {
   const conflictsBtn = document.getElementById("conflictsBtn");
   conflictsBtn.hidden = n === 0;
   document.getElementById("conflictsText").textContent = `${plural(n, "seating conflict")} · Review`;
-  // Phone tabs: show what needs attention in the list.
-  document.getElementById("listTabCount").textContent = unseated + n || "";
+  renderSheetSummary(total, unseated, n);
 }
 
 // Venue capacity, with places left (or how many over) for the guest total.
@@ -123,7 +122,7 @@ function syncText() {
       n.textContent = initials(g.name);
       n.classList.toggle("has-note", !!g.note);
     });
-    document.querySelectorAll(`.label[data-guest="${g.id}"]`).forEach(n => { n.title = g.note ? g.name + "\n" + g.note : g.name; });
+    document.querySelectorAll(`.label[data-guest="${g.id}"]`).forEach(n => { n.title = g.name; });
     document.querySelectorAll(`.row[data-guest="${g.id}"]`).forEach(row => {
       const old = row.querySelector(".note-mark");
       const fresh = noteMark(g);
@@ -140,7 +139,6 @@ function noteMark(guest) {
   if (!guest.note) return null;
   const mark = el("span", "note-mark");
   mark.innerHTML = ICONS.note;
-  mark.title = guest.note;
   return mark;
 }
 
@@ -203,11 +201,14 @@ document.addEventListener("pointerdown", e => {
 // Selects a table and brings it into view, on the floor and in the list.
 function focusTable(tableId) {
   if (!tableId) return;
+  sheet.set("peek"); // on phones, get the list out of the way to show the floor
   selectTable(tableId);
   const table = findTable(store.plan, tableId);
   if (table) viewport.reveal(box(table));
+  // Side panel: scroll the list to it too. (On phones the list is tucked
+  // away, and should open at the top next time.)
   const group = listEl.querySelector(`.group[data-table="${tableId}"]`);
-  if (group) group.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (group && !sheet.active) group.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // ================= Tables on the floor =================
@@ -232,10 +233,10 @@ function renderTable(table) {
   surface.append(tname, count);
   const conflictCount = ui.marks.tables.get(table.id);
   if (conflictCount) {
-    const badge = el("span", "conflict-badge");
-    badge.innerHTML = ICONS.alert;
+    // Tap it to see what the conflict is (and fix it).
+    const badge = iconButton("conflict-badge", ICONS.alert,
+      plural(conflictCount, "seating conflict") + " at this table: click to see", () => openConflictsDialog(table.id));
     badge.append(String(conflictCount));
-    badge.title = plural(conflictCount, "seating conflict") + " at this table";
     surface.append(badge);
   }
   wrap.append(surface);
@@ -294,7 +295,7 @@ function renderTable(table) {
 
     const label = el("div", "label");
     label.dataset.guest = guest.id;
-    label.title = guest.note ? guest.name + "\n" + guest.note : guest.name;
+    label.title = guest.name; // notes show in a bubble on hover (see noteTip)
     label.classList.toggle("conflict", ui.marks.guests.has(guest.id));
     Object.assign(label.style, {
       left: cx + p.lx + "px",
@@ -306,7 +307,7 @@ function renderTable(table) {
     label.append(text);
 
     if (editable) {
-      label.append(iconButton("x", "×", "Remove guest", () => removeGuest(guest.id)));
+      label.append(iconButton("x", "×", "Unseat (back to the guest list)", () => unseatOrRemove(guest.id)));
       for (const node of [seat, label]) {
         node.addEventListener("click", e => { e.stopPropagation(); openCard(guest.id, "floor"); });
         draggable(node, guest.id);
@@ -320,31 +321,20 @@ function renderTable(table) {
   return wrap;
 }
 
-// Options for a table: under it, or docked at the bottom on phones
-// (compact: icons only, to fit).
+// Options for a table: under it, or docked at the bottom on phones.
+// Three groups (shape, seats, actions) that never split apart, so on a
+// narrow screen the − always stays beside the number box.
 function renderMenu(table, compact = false) {
   const menu = el("div", "table-menu" + (compact ? " compact" : ""));
   menu.dataset.menuFor = table.id;
   const guestCount = guestsOf(table).length;
-  const button = (icon, label, title, run) => {
-    const b = compact
-      ? iconButton("menu-btn icon", icon, title, run)
-      : labelButton("menu-btn", icon, label, e => { e.stopPropagation(); run(); });
-    b.title = title;
-    return b;
-  };
+  const group = (...children) => { const g = el("div", "menu-group"); g.append(...children); return g; };
 
-  const splitGuestsBtn = button(ICONS.splitGuests, "Split table and guests",
-    "Make two tables and share the guests between them", () => focusTable(splitTableAndGuests(table.id)));
-  splitGuestsBtn.disabled = guestCount < 2;
-  const splitBtn = button(ICONS.split, "Split table", "Add an empty table next to this one", () => focusTable(splitTable(table.id)));
-
-  menu.append(splitGuestsBtn, splitBtn, el("span", "menu-sep"));
-  for (const shape of SHAPES) {
+  const shapes = SHAPES.map(shape => {
     const b = iconButton("menu-btn icon", ICONS[shape], SHAPE_NAMES[shape] + " table", () => setShape(table.id, shape));
     b.setAttribute("aria-pressed", String(table.shape === shape));
-    menu.append(b);
-  }
+    return b;
+  });
 
   // Seats stepper: can't go below the number of people sat down.
   const n = table.seats.length;
@@ -353,15 +343,20 @@ function renderMenu(table, compact = false) {
   if (fewer.disabled) fewer.title = "No empty seats to remove";
   const more = iconButton("menu-btn icon", ICONS.plus, "Add a seat", () => changeSeats(table.id, 1));
   more.disabled = n >= MAX_SEATS;
-  menu.append(el("span", "menu-sep"), fewer, seatCountInput(table), more);
 
+  const copy = iconButton("menu-btn icon", ICONS.copy, "Duplicate table (same shape and seats)", () => focusTable(duplicateTable(table.id)));
   const del = iconButton("menu-btn icon danger", ICONS.trash,
     guestCount ? "Remove table (its guests move to the unseated guest list)" : "Remove table", () => removeTable(table.id));
   if (store.plan.tables.length === 1) {
     del.disabled = true;
     del.title = "You need at least one table";
   }
-  menu.append(el("span", "menu-sep"), del);
+
+  menu.append(
+    group(...shapes), el("span", "menu-sep"),
+    group(fewer, seatCountInput(table), more), el("span", "menu-sep"),
+    group(copy, del),
+  );
   return menu;
 }
 
@@ -419,12 +414,23 @@ function renderGroup(table) {
     handle.title = "Drag to reorder the list";
     head.prepend(handle);
     tableListDrag(handle, group, table.id);
-    group.addEventListener("pointerdown", () => selectTable(table.id));
+    // On phones, selecting a table brings up its options in place of the
+    // list, so a tap in the list mustn't do that.
+    group.addEventListener("pointerdown", () => { if (!sheet.active) selectTable(table.id); });
     dropTarget(group, { tableId: table.id });
     tname.title = "Click to rename table";
     tname.addEventListener("click", () => editTableName(tname, table.id));
     head.append(iconButton("icon-btn small edit-name", ICONS.pencil, "Rename table", () => editTableName(tname, table.id)));
-    group.append(addGuestRow(table.id));
+
+    // Bottom right: send everyone at this table back to the unseated list.
+    const clear = iconButton("icon-btn small clear-table", ICONS.trash, "Unseat everyone at this table", () => {
+      const moved = clearTable(table.id);
+      toast(`Moved ${plural(moved, "guest")} to the guest list`, { label: "Undo", run: () => store.undo() });
+    });
+    clear.disabled = guests.length === 0;
+    const foot = el("div", "group-foot");
+    foot.append(addGuestRow(table.id), clear);
+    group.append(foot);
   }
   return group;
 }
@@ -440,7 +446,13 @@ function renderUnseated(p) {
   title.innerHTML = ICONS.person;
   title.append(UNSEATED_LABEL);
   head.append(title, el("span", "badge", guests.length));
-  group.append(head, renderRows(guests, null, "Everyone has a seat."));
+  group.append(head);
+  if (guests.length && !store.readOnly) {
+    const auto = labelButton("auto-seat", ICONS.sparkle, `Auto-seat ${plural(guests.length, "guest")}`, autoSeat);
+    auto.title = "Put these guests in free seats, following their seating preferences";
+    group.append(auto);
+  }
+  group.append(renderRows(guests, null, "Everyone has a seat."));
 
   if (!store.readOnly) {
     dropTarget(group, { tableId: null });
@@ -470,7 +482,8 @@ function renderRows(guests, tableId, emptyText) {
       const handle = el("span", "handle", "⋮⋮");
       handle.title = "Drag to move";
       handle.setAttribute("aria-hidden", "true");
-      row.append(handle, name, ...marks, iconButton("x", "×", "Remove guest", () => removeGuest(g.id)));
+      const x = iconButton("x", "×", tableId ? "Unseat (back to the guest list)" : "Remove guest", () => unseatOrRemove(g.id));
+      row.append(handle, name, ...marks, x);
       row.tabIndex = 0;
       row.addEventListener("click", () => openCard(g.id, "panel"));
       row.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === row) openCard(g.id, "panel"); });

@@ -128,18 +128,26 @@ function contentBounds(plan) {
   };
 }
 
+// Would this table, centred at (x, y), touch another table? Each table's
+// box covers its seats and names, plus a MARGIN gap all round, so tables
+// can't be pushed into each other.
+function collides(plan, table, x, y) {
+  const g = geometry(table);
+  const left = x - g.cx, top = y - g.cy, right = left + g.width, bottom = top + g.height;
+  return plan.tables.some(t => {
+    if (t === table || t.id === table.id || t.x == null) return false;
+    const o = box(t);
+    return left < o.right + MARGIN && o.left < right + MARGIN && top < o.bottom + MARGIN && o.top < bottom + MARGIN;
+  });
+}
+
 // A free grid spot for a table.
 // With `near`: the free spot closest to that point.
 // Without: the next spot in reading order (rows left to right, top to
 // bottom), keeping rows about as wide as the plan already is.
 function findFreeSpot(plan, table, near) {
   const g = geometry(table);
-  const boxes = plan.tables.filter(t => t !== table && t.x != null).map(t => box(t));
-  const fits = (x, y) => {
-    const left = x - g.cx, top = y - g.cy, right = left + g.width, bottom = top + g.height;
-    return !boxes.some(o =>
-      left < o.right + MARGIN && o.left < right + MARGIN && top < o.bottom + MARGIN && o.top < bottom + MARGIN);
-  };
+  const fits = (x, y) => !collides(plan, table, x, y);
 
   if (near) {
     // Check rings of grid points around `near`, nearest ring first.

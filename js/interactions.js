@@ -71,15 +71,21 @@ function tableDrag(surface, wrap, table, g) {
       const z = viewport.zoom;
       wrap.style.left = left0 + (ev.clientX - startX) / z + "px";
       wrap.style.top = top0 + (ev.clientY - startY) / z + "px";
+      // Red outline while it's too close to another table.
+      const { x, y } = dropSpot();
+      wrap.classList.toggle("blocked", collides(store.plan, table, x, y));
     };
+    const dropSpot = () => ({ x: snap(parseFloat(wrap.style.left) + g.cx), y: snap(parseFloat(wrap.style.top) + g.cy) });
     const onUp = ev => {
       if (ev.pointerId !== e.pointerId) return;
       stop();
+      wrap.classList.remove("blocked");
       if (!moved) return;
       suppressClick = true; // the click that ends a drag shouldn't also rename the table
       setTimeout(() => { suppressClick = false; });
-      const x = snap(parseFloat(wrap.style.left) + g.cx);
-      const y = snap(parseFloat(wrap.style.top) + g.cy);
+      let { x, y } = dropSpot();
+      // Dropped too close to another table: settle in the nearest free spot.
+      if (collides(store.plan, table, x, y)) ({ x, y } = findFreeSpot(store.plan, table, { x, y }));
       if (x === table.x && y === table.y) render(); // back where it was: tidy up
       else moveTable(table.id, x, y);
     };
@@ -368,6 +374,38 @@ function clearDropHighlights() {
   document.querySelectorAll(".drop-over, .drop-before, .drop-after")
     .forEach(n => n.classList.remove("drop-over", "drop-before", "drop-after"));
 }
+
+// ================= Notes on hover =================
+// Hovering over a guest with notes (their name or seat, on the floor or in
+// the list) shows the notes in a small bubble. Mouse only: on touch screens
+// the notes are in the guest card.
+
+const noteTipEl = el("div", "note-tip");
+noteTipEl.setAttribute("role", "tooltip");
+noteTipEl.hidden = true;
+document.body.append(noteTipEl);
+
+function showNoteTip(node) {
+  const found = locateGuest(store.plan, node.dataset.guest);
+  if (!found || !found.guest.note || draggingId || ui.cardGuestId === found.guest.id) { hideNoteTip(); return; }
+  noteTipEl.replaceChildren(el("strong", null, found.guest.name), el("span", null, found.guest.note));
+  noteTipEl.hidden = false;
+  const r = node.getBoundingClientRect();
+  const w = noteTipEl.offsetWidth, h = noteTipEl.offsetHeight;
+  const above = r.top - h - 8 > 8;
+  noteTipEl.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + "px";
+  noteTipEl.style.top = (above ? r.top - h - 8 : r.bottom + 8) + "px";
+}
+
+function hideNoteTip() { noteTipEl.hidden = true; }
+
+document.addEventListener("pointerover", e => {
+  if (e.pointerType !== "mouse") return;
+  const node = e.target.closest(".label[data-guest], .seat[data-guest], .row[data-guest]");
+  if (node) showNoteTip(node); else hideNoteTip();
+});
+document.addEventListener("pointerdown", hideNoteTip);
+document.addEventListener("wheel", hideNoteTip, { passive: true });
 
 // ================= Guest card =================
 // Opens next to the person you clicked, on the table or in the list.

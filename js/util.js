@@ -61,8 +61,6 @@ const ICONS = {
   square: svg('<rect x="5" y="5" width="14" height="14" rx="2"/>'),
   round: svg('<circle cx="12" cy="12" r="8"/>'),
   oval: svg('<ellipse cx="12" cy="12" rx="10" ry="6"/>'),
-  splitGuests: svg('<rect x="2" y="8" width="8" height="8" rx="1.5"/><rect x="14" y="8" width="8" height="8" rx="1.5"/><circle cx="6" cy="4" r="1.2"/><circle cx="18" cy="4" r="1.2"/><circle cx="6" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/>'),
-  split: svg('<rect x="2" y="8" width="8" height="8" rx="1.5"/><rect x="14" y="8" width="8" height="8" rx="1.5" stroke-dasharray="2.5 2"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   minus: svg('<path d="M5 12h14"/>'),
   trash: svg('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
@@ -76,6 +74,7 @@ const ICONS = {
   note: svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
   message: svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
   upload: svg('<path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'),
+  forward: svg('<path d="m15 5 6 6-6 6"/><path d="M21 11H10a6 6 0 0 0-6 6v2"/>'),
   sparkle: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17l.6 1.4L21 19l-1.4.6L19 21l-.6-1.4L17 19l1.4-.6z"/>'),
 };
 
@@ -100,7 +99,7 @@ function bindPopover(trigger, panel, fill) {
       trigger.focus();
     }
   });
-  return { close: () => set(false) };
+  return { open: () => set(true), close: () => set(false) };
 }
 
 // ----- Dialogs -----
@@ -108,10 +107,18 @@ function bindPopover(trigger, panel, fill) {
 
 const dialogEl = document.getElementById("dialog");
 dialogEl.addEventListener("click", e => { if (e.target === dialogEl) dialogEl.close(); });
+dialogEl.addEventListener("close", () => dialogEl.classList.remove("wide"));
 
 function openDialog(...children) {
+  dialogEl.classList.remove("wide");
   dialogEl.replaceChildren(...children);
   if (!dialogEl.open) dialogEl.showModal();
+}
+
+// A bigger dialog, for tables of information.
+function openWideDialog(...children) {
+  openDialog(...children);
+  dialogEl.classList.add("wide");
 }
 
 const closeDialog = () => dialogEl.close();

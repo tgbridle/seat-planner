@@ -56,6 +56,8 @@ const HEADINGS = {
   rsvp: /^rsvp( ?status)?$|^attending$|^response$|^status$/,
   note: /^notes?$|^comments?$|^diet(ary)?( (requirements?|needs|notes))?$|^allerg(y|ies)$|^special requirements?$/,
 };
+// What the names column is called when the list has no headings.
+const NO_HEADING = "the first text column";
 const DECLINED = /^(no|n|declined?|not attending|regrets?|can'?t come|cannot attend)$/i;
 
 const headingKey = text => text.toLowerCase().replace(/[^a-z0-9# ]/g, "").replace(/\s+/g, " ").trim();
@@ -111,7 +113,7 @@ function analyzeRows(rows) {
 
   const described = {};
   const heading = field => header[columns[field]] || "";
-  if (columns.name != null) described.names = heading("name") || "the first text column";
+  if (columns.name != null) described.names = heading("name") || NO_HEADING;
   else described.names = [heading("first"), heading("last")].filter(Boolean).join(" + ");
   for (const field of ["table", "group", "rsvp", "note"]) {
     if (columns[field] != null) described[field] = heading(field);
@@ -212,26 +214,61 @@ const fileInput = document.getElementById("importFile");
 // Placeholder guests ("Guest 1", "Guest 2"...) are fine to replace.
 const onlyPlaceholders = p => allGuests(p).every(g => /^Guest \d+$/.test(g.name));
 
-// Step 1: what kind of file works, with a template to start from.
+// Step 1: paste a list (the quickest way, and the natural one on a phone),
+// or choose a file.
 function startImport() {
   const body = el("div", "dialog-body");
-  body.append(
-    el("h2", "serif", "Import a guest list"),
-    el("p", null, "Choose an Excel, CSV or Numbers file with one guest per row. "
-      + "Put the names in a Name column (or First name and Last name)."),
-    el("p", "hint", "Optional columns: Table (where they sit), Party (people to keep together), "
-      + "RSVP (so anyone who said no is left out) and Notes (like dietary needs). "
-      + "You'll see what was found before anything changes."),
+  const paste = el("textarea", "input paste-box");
+  Object.assign(paste, {
+    rows: 7,
+    placeholder: "Jane Smith\nJohn Smith\nPriya Patel\n…",
+    spellcheck: false,
+  });
+  paste.setAttribute("aria-label", "Guest list");
+
+  const go = textButton("btn primary", "Continue", () => {
+    const result = analyzeRows(rowsFromText(paste.value));
+    if (!result.guests.length) { toast("No names found. Put one guest on each line."); return; }
+    showImportDialog("your list", result);
+  });
+  go.disabled = true;
+  paste.addEventListener("input", () => { go.disabled = !paste.value.trim(); });
+  paste.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !go.disabled) go.click(); });
+
+  const fileRow = el("div", "file-row");
+  fileRow.append(
+    labelButton("btn", ICONS.upload, "Choose a file", () => fileInput.click()),
+    el("span", "hint", "Excel, CSV or Numbers"),
   );
-  const choose = textButton("btn primary", "Choose file", () => fileInput.click());
-  openDialog(body, dialogFoot(templateButton(), textButton("btn", "Cancel", closeDialog), choose));
-  choose.focus();
+  const template = textButton("link-btn", "Download a template", downloadTemplate);
+  template.title = "A sample spreadsheet with the columns filled in";
+
+  body.append(
+    el("h2", "serif", "Add your guest list"),
+    el("p", null, "Paste your guests below, one per line. Rows copied from Excel or Google Sheets work too, "
+      + "including columns like Table, Party, RSVP and Notes."),
+    paste,
+    el("div", "or-divider", "or"),
+    fileRow,
+    el("p", "hint", "You'll see what was found before anything changes. Need a starting point? "),
+  );
+  body.lastChild.append(template);
+  openDialog(body, dialogFoot(textButton("btn", "Cancel", closeDialog), go));
+  // With a mouse, ready to paste. On a phone the browser focuses the box by
+  // itself when the window opens, which pops the keyboard up over it: undo that.
+  if (mousePointer.matches) paste.focus();
+  else paste.blur();
 }
 
-function templateButton() {
-  const b = labelButton("btn push-left", ICONS.download, "Download a template", downloadTemplate);
-  b.title = "A sample spreadsheet with the columns filled in";
-  return b;
+// Pasted text as rows of cells. Rows copied from a spreadsheet have tabs
+// between the cells; otherwise each line is one name (bullets and
+// numbering like "1." or "-" are dropped).
+function rowsFromText(text) {
+  const lines = text.split(/\r?\n/).filter(line => line.trim()).slice(0, MAX_GUESTS + 20);
+  const tabbed = lines.some(line => line.includes("\t"));
+  return lines.map(line => (tabbed
+    ? line.split("\t").map(cell => cleanText(cell))
+    : [cleanText(line.replace(/^\s*(?:[-*•·]|\d+[.)])\s+/, ""))]));
 }
 
 fileInput.addEventListener("change", async () => {
@@ -299,7 +336,10 @@ function showImportDialog(fileName, { guests, columns }) {
   if (columns.group) usedColumns.push(`parties from "${columns.group}"`);
   if (columns.rsvp) usedColumns.push(`RSVPs from "${columns.rsvp}"`);
   if (columns.note) usedColumns.push(`notes from "${columns.note}"`);
-  body.append(found, el("p", "hint", usedColumns.join(", ") + "."), preview);
+  body.append(found);
+  // A plain list of names needs no explanation of where they came from.
+  if (usedColumns.length > 1 || columns.names !== NO_HEADING) body.append(el("p", "hint", usedColumns.join(", ") + "."));
+  body.append(preview);
 
   // Where to seat them
   const seating = el("div", "dialog-section");

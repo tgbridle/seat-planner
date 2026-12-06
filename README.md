@@ -12,16 +12,16 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 
 ## What it does
 
-- Lay out tables on a floor plan: drag them around, change shape and number of seats (type a number, or press + and -), split them.
+- Lay out tables on a floor plan: add several at once, drag them around, change shape and number of seats (type a number, or press + and -), duplicate them.
 - Zoom and pan the floor: pinch on a trackpad or touch screen, Ctrl + mouse wheel, or drag empty floor.
 - Add guests, drag them between tables or onto the unseated guest list, and reorder guests and tables in the list. Works with a mouse or a finger.
 - Give guests notes (like "vegetarian") and seating preferences: same table as, different table from, next to, not next to.
 - Broken preferences are flagged on the floor and in the list, with one-click fixes.
-- Import a guest list from Excel, CSV or Numbers. It finds name, table, party, RSVP and notes columns, and can seat everyone automatically.
+- Add a guest list by pasting names (or rows from a spreadsheet), or from an Excel, CSV or Numbers file. It finds name, table, party, RSVP and notes columns, and can seat everyone automatically.
 - Set the venue capacity and see how many places are left.
 - Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
 - Explore a sample wedding, share a view-only link, and send feedback.
-- On phones, the floor plan and guest list each get the whole screen, with tabs to switch.
+- On phones, the guest list is a panel that slides up over the floor plan, so you can drag guests straight onto tables.
 
 ## Current limits
 
@@ -49,6 +49,8 @@ Plain HTML, CSS and JavaScript, with no framework and no build step.
 | `js/render.js` | Drawing the tables, the guest list and the conflict warnings |
 | `js/interactions.js` | Dragging (mouse and finger), renaming, the guest card |
 | `js/picker.js` | The guest search box ("Add guest", choosing preferences) |
+| `js/add-tables.js` | Adding several tables at once |
+| `js/sheet.js` | The pull-up guest list on phones |
 | `js/events-ui.js` | Switching events, backups, the "Saved" indicator |
 | `js/import.js` | Importing a guest list from a spreadsheet |
 | `js/share.js` | Share links and the view-only mode |

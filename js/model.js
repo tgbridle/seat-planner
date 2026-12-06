@@ -36,7 +36,7 @@ const newGuest = name => ({ id: uid(), name });
 function createPlan(eventName) {
   return {
     eventName,
-    tables: [{ id: uid(), name: "Table 1", shape: "round", x: null, y: null, seats: Array(8).fill(null) }],
+    tables: [{ id: uid(), name: "Table 1", shape: "rect", x: null, y: null, seats: Array(8).fill(null) }],
     unseated: [],
     venueCapacity: null,
     rules: [],
@@ -132,7 +132,6 @@ const guestsOf = table => table.seats.filter(Boolean);
 const freeSeats = table => table.seats.filter(g => !g).length;
 const allGuests = plan => plan.tables.flatMap(guestsOf).concat(plan.unseated);
 const lastTable = plan => plan.tables[plan.tables.length - 1];
-const padSeats = (guests, count) => guests.concat(Array(Math.max(0, count - guests.length)).fill(null));
 
 // Where a guest is. `list` is the table's seats, or the unseated list
 // (then `table` is null).
