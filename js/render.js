@@ -445,7 +445,11 @@ function renderUnseated(p) {
   const title = el("span", "unseated-title");
   title.innerHTML = ICONS.person;
   title.append(UNSEATED_LABEL);
-  head.append(title, el("span", "badge", guests.length));
+  // "4 of 36": guests still to seat, of everyone, beside the heading
+  const total = allGuests(p).length;
+  const count = el("span", "badge", total ? `${guests.length} of ${total}` : "0");
+  count.title = total ? `${plural(guests.length, "guest")} of ${total} still to seat` : "No guests yet";
+  head.append(title, count);
   group.append(head);
   if (guests.length && !store.readOnly) {
     const auto = labelButton("auto-seat", ICONS.sparkle, `Auto-seat ${plural(guests.length, "guest")}`, autoSeat);

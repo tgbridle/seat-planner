@@ -829,7 +829,7 @@ button:disabled { cursor: default; }
   background: var(--bg);
 }
 .group.unseated.has-guests { border-color: var(--danger); }
-.group.unseated .group-head { justify-content: space-between; padding-right: 4px; }
+.group.unseated .group-head { gap: 8px; padding-right: 4px; }
 .unseated-title {
   display: inline-flex;
   align-items: center;
@@ -850,6 +850,7 @@ button:disabled { cursor: default; }
   font-size: 0.75rem;
   font-weight: 600;
   text-align: center;
+  white-space: nowrap;
 }
 .has-guests .badge { background: var(--danger); color: var(--card); }
 .group.unseated .add-guest-row:hover { background: var(--accent-soft); }
