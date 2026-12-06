@@ -41,6 +41,7 @@ const store = (() => {
     if (readOnly) return;
     const before = JSON.stringify(plan);
     change(plan);
+    pruneRules(plan);
     if (placeUnplaced(plan)) soft = false;
     if (JSON.stringify(plan) === before) return;
     undoStack.push(before);
@@ -124,19 +125,37 @@ const store = (() => {
     redo: () => stepHistory(redoStack, undoStack),
 
     // Opens the last event used, or starts the first one.
+    // Returns true on a first visit (nothing saved yet).
     init() {
       account = storage.loadAccount();
       const ids = account.events.map(e => e.id);
       for (const id of [account.currentEventId, ...ids]) {
         const saved = id && ids.includes(id) && storage.loadPlan(id);
-        if (saved) { load(id, saved); return; }
+        if (saved) { load(id, saved); return false; }
       }
-      addEvent(createPlan("My Upcoming Event", { sampleGuests: true }));
+      addEvent(createPlan("Our Wedding"));
+      return true;
     },
 
     openEvent,
 
     createEvent: () => addEvent(createPlan("Untitled event")),
+
+    // Adds the made-up sample wedding as one of the user's events, and opens it.
+    createSampleEvent: () => addEvent(normalizePlan(createSamplePlan())),
+
+    // Every event in full, for a backup file.
+    exportAll: () => sortedEvents().map(e => (e.id === eventId ? plan : storage.loadPlan(e.id))).filter(Boolean),
+
+    // Adds plans from a backup as new events (never overwrites). Returns how many.
+    importAll(plans) {
+      let added = 0;
+      for (const raw of plans) {
+        const restored = normalizePlan(raw);
+        if (restored) { addEvent(restored); added++; }
+      }
+      return added;
+    },
 
     duplicateEvent(id) {
       const saved = id === eventId ? structuredClone(plan) : storage.loadPlan(id);
@@ -312,6 +331,82 @@ function reorderTable(tableId, anchorId, after) {
   store.commit(p => {
     const [table] = p.tables.splice(p.tables.findIndex(t => t.id === tableId), 1);
     p.tables.splice(p.tables.findIndex(t => t.id === anchorId) + (after ? 1 : 0), 0, table);
+  });
+}
+
+// ----- Notes and seating preferences -----
+
+// Soft: updates the page in place, so saving a note (when its box loses
+// focus) doesn't redraw the guest card under a click the user is making.
+function setNote(guestId, note) {
+  store.commit(p => {
+    const found = locateGuest(p, guestId);
+    if (!found) return;
+    const clean = cleanNote(note);
+    if (clean) found.guest.note = clean;
+    else delete found.guest.note;
+  }, { soft: true });
+}
+
+// A new preference replaces any that contradict it for the same two people.
+function addRule(type, a, b) {
+  store.commit(p => {
+    const pair = r => (r.a === a && r.b === b) || (r.a === b && r.b === a);
+    const kept = p.rules.filter(r => !(pair(r) && OPPOSITE_RULES[type].includes(r.type)));
+    p.rules = cleanRules(p, [...kept, { id: uid(), type, a, b }]);
+  });
+}
+
+function removeRule(ruleId) {
+  store.commit(p => { p.rules = p.rules.filter(r => r.id !== ruleId); });
+}
+
+// Moves guest a into a seat beside guest b: an empty one if there is one,
+// otherwise swapping with whoever sits beside b (they take a's old place).
+function seatNextTo(aId, bId) {
+  store.commit(p => {
+    const a = locateGuest(p, aId), b = locateGuest(p, bId);
+    if (!a || !b || !b.table) return;
+    const table = b.table;
+    const spots = neighbourSeats(table, b.index);
+    if (a.table === table && spots.includes(a.index)) return;
+    const empty = spots.find(j => !table.seats[j]);
+    if (empty != null) {
+      takeOut(a);
+      table.seats[empty] = a.guest;
+    } else if (spots.length) {
+      const j = spots[0];
+      a.list[a.index] = table.seats[j];
+      table.seats[j] = a.guest;
+    } else { // a one-seat table: add a chair beside b
+      takeOut(a);
+      table.seats.splice(b.index + 1, 0, a.guest);
+    }
+  });
+}
+
+// Moves guest a to a seat at the same table that isn't beside guest b:
+// an empty one, or swapping with someone; failing that, another table.
+function moveAwayFrom(aId, bId) {
+  store.commit(p => {
+    const a = locateGuest(p, aId), b = locateGuest(p, bId);
+    if (!a || !b || !a.table || a.table !== b.table) return;
+    const table = a.table;
+    const near = new Set([b.index, a.index, ...neighbourSeats(table, b.index)]);
+    const far = table.seats.map((_, j) => j).filter(j => !near.has(j));
+    const empty = far.find(j => !table.seats[j]);
+    if (empty != null) {
+      table.seats[a.index] = null;
+      table.seats[empty] = a.guest;
+    } else if (far.length) {
+      const j = far[0];
+      table.seats[a.index] = table.seats[j];
+      table.seats[j] = a.guest;
+    } else {
+      const to = bestOtherTable(p, aId, table.id);
+      takeOut(a);
+      if (to) seatGuest(to, a.guest); else p.unseated.push(a.guest);
+    }
   });
 }
 

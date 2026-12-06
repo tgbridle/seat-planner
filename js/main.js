@@ -36,6 +36,10 @@ document.getElementById("redo").addEventListener("click", () => store.redo());
 document.getElementById("shareBtn").addEventListener("click", openShareDialog);
 document.getElementById("importBtn").addEventListener("click", startImport);
 document.getElementById("capacityBtn").addEventListener("click", editCapacity);
+document.getElementById("conflictsBtn").addEventListener("click", openConflictsDialog);
+const feedbackBtn = document.getElementById("feedbackBtn");
+feedbackBtn.hidden = !feedbackReady();
+feedbackBtn.addEventListener("click", openFeedbackDialog);
 document.getElementById("addTable").addEventListener("click", () => focusTable(addTable(null, viewport.visibleCentre())));
 
 // The arrow next to "Add table" opens the shapes; picking one adds that table.
@@ -55,6 +59,20 @@ document.getElementById("saveCopy").addEventListener("click", () => {
   toast("Saved to your events. You can edit it now.");
 });
 
+// ----- Phones: floor plan or guest list -----
+// On narrow screens only one shows at a time (see .view-switch in app.css).
+
+function showView(view) {
+  document.body.dataset.view = view;
+  document.getElementById("floorTab").setAttribute("aria-pressed", String(view === "floor"));
+  document.getElementById("listTab").setAttribute("aria-pressed", String(view === "list"));
+  closePicker();
+  if (view === "floor") viewport.refresh(); // it couldn't measure itself while hidden
+}
+document.getElementById("floorTab").addEventListener("click", () => showView("floor"));
+document.getElementById("listTab").addEventListener("click", () => showView("list"));
+showView("floor");
+
 // ----- Keyboard -----
 // Ctrl+Z / Ctrl+Y undo and redo, except while typing (where the browser's
 // own undo applies). Escape closes the top-most thing. With a table
@@ -62,7 +80,8 @@ document.getElementById("saveCopy").addEventListener("click", () => {
 
 document.addEventListener("keydown", e => {
   const t = e.target;
-  if (e.defaultPrevented || isDialogOpen() || t.isContentEditable || t.tagName === "INPUT" || t.tagName === "SELECT") return;
+  const typing = t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
+  if (e.defaultPrevented || isDialogOpen() || typing) return;
   if (e.key === "Escape") {
     if (ui.cardGuestId) closeCard();
     else { selectTable(null); setHoverTable(null); }
@@ -88,9 +107,17 @@ async function start() {
     console.error(err);
     toast("Sorry, that share link is damaged or incomplete.");
   }
-  store.init(); // opens the last event
+  const firstVisit = store.init(); // opens the last event
   renderAccount();
+  // Ask the browser to keep our saved plans even when it's short of space
+  // (and, in Safari, not to clear them after a week away).
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
   if (shared) store.viewShared(shared);
+  else if (location.hash === "#sample") { // "Try a sample wedding" from the home page
+    history.replaceState(null, "", location.pathname);
+    openSample();
+  } else if (firstVisit) showWelcome();
 }
 
 // Pasting a different share link into the address bar.

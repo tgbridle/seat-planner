@@ -17,9 +17,11 @@ function startEdit(node, getCurrent, onSave) {
   selection.removeAllRanges();
   selection.addRange(range);
 
+  // stopPropagation: the key finishes the edit and does nothing else
+  // (Escape mustn't also deselect the table).
   const onKey = e => {
-    if (e.key === "Enter") { e.preventDefault(); node.blur(); }
-    if (e.key === "Escape") { cancelled = true; node.blur(); }
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); node.blur(); }
+    if (e.key === "Escape") { e.stopPropagation(); cancelled = true; node.blur(); }
   };
   const onBlur = () => {
     node.removeEventListener("keydown", onKey);
@@ -100,8 +102,13 @@ document.addEventListener("click", e => {
 
 let draggingId = null;
 
+// The browser's drag and drop is for mice; on touch screens it gets in the
+// way of our own finger dragging (below), so it's only switched on for mice.
+const mousePointer = matchMedia("(pointer: fine)");
+
 function draggable(node, guestId) {
-  node.draggable = true;
+  node.draggable = mousePointer.matches;
+  touchDrag(node, { guestId });
   node.addEventListener("dragstart", e => {
     e.stopPropagation();
     draggingId = guestId;
@@ -181,7 +188,8 @@ function listDropTarget(row, tableId, guestId) {
 let draggingTableId = null;
 
 function tableListDrag(handle, group, tableId) {
-  handle.draggable = true;
+  handle.draggable = mousePointer.matches;
+  touchDrag(handle, { tableId });
   handle.addEventListener("dragstart", e => {
     e.stopPropagation();
     draggingTableId = tableId;
@@ -224,6 +232,138 @@ function tableListDrag(handle, group, tableId) {
   });
 }
 
+// ================= Dragging with a finger =================
+// Touch screens can't use the browser's drag and drop, so this does the
+// same job with pointer events: drag a guest (on the floor, or by the ⋮⋮
+// handle in the list) or a table's handle, and drop it anywhere you could
+// with a mouse. A label follows your finger and the drop spot lights up.
+
+function touchDrag(node, item) {
+  node.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" || store.readOnly) return;
+    const startX = e.clientX, startY = e.clientY;
+    let ghost = null;
+    let drop = null;
+    let last = null;     // where the finger is
+    let scroller = null; // keeps the list scrolling while the finger rests near an edge
+
+    const scrollLoop = () => {
+      if (!ghost) return;
+      if (autoScrollList(last.y)) drop = findDrop(last.x, last.y, item); // the list moved under the finger
+      scroller = requestAnimationFrame(scrollLoop);
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      cancelAnimationFrame(scroller);
+      if (ghost) ghost.remove();
+      node.classList.remove("dragging");
+      clearDropHighlights();
+    };
+    const onMove = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (viewport.isPinching()) { stop(); return; } // a second finger: zoom instead
+      if (!ghost) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 8) return;
+        ghost = el("div", "drag-ghost", dragLabel(item));
+        document.body.append(ghost);
+        node.classList.add("dragging");
+        closeCard();
+        closePicker();
+        scroller = requestAnimationFrame(scrollLoop);
+      }
+      last = { x: ev.clientX, y: ev.clientY };
+      ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY - 28}px)`;
+      drop = findDrop(ev.clientX, ev.clientY, item);
+    };
+    const onUp = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      const dropped = ghost && drop;
+      const wasDragging = !!ghost;
+      stop();
+      if (!wasDragging) return; // a tap: let the click through
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; });
+      if (dropped) dropped();
+    };
+    const onCancel = ev => { if (ev.pointerId === e.pointerId) stop(); };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+  });
+}
+
+function dragLabel(item) {
+  if (item.tableId) return findTable(store.plan, item.tableId).name;
+  const found = locateGuest(store.plan, item.guestId);
+  return found ? found.guest.name : "";
+}
+
+// What's under the finger, lit up, and what dropping there would do.
+function findDrop(x, y, item) {
+  clearDropHighlights();
+  const under = document.elementFromPoint(x, y);
+  if (!under) return null;
+  const mark = (node, cls) => { node.classList.add(cls); };
+  const half = node => { const r = node.getBoundingClientRect(); return y > r.top + r.height / 2; };
+  const groupTable = group => (group.classList.contains("unseated") ? null : group.dataset.table);
+
+  if (item.tableId) { // reordering tables in the list
+    const unseated = under.closest(".group.unseated");
+    if (unseated) { // it's always first, so: move to the top
+      const first = store.plan.tables[0];
+      if (first.id === item.tableId) return null;
+      mark(unseated, "drop-after");
+      return () => reorderTable(item.tableId, first.id, false);
+    }
+    const group = under.closest(".group[data-table]");
+    if (!group || group.dataset.table === item.tableId) return null;
+    const after = half(group);
+    mark(group, after ? "drop-after" : "drop-before");
+    return () => reorderTable(item.tableId, group.dataset.table, after);
+  }
+
+  const id = item.guestId;
+  const row = under.closest(".row[data-guest]");
+  if (row && row.dataset.guest !== id) {
+    const after = half(row);
+    mark(row, after ? "drop-after" : "drop-before");
+    const tableId = groupTable(row.closest(".group"));
+    return () => moveGuest(id, { tableId, anchorId: row.dataset.guest, after });
+  }
+  const seat = under.closest(".seat.open");
+  if (seat) {
+    mark(seat, "drop-over");
+    const tableId = seat.closest(".table-wrap").dataset.table, seatIndex = Number(seat.dataset.index);
+    return () => moveGuest(id, { tableId, seatIndex });
+  }
+  const wrap = under.closest(".table-wrap");
+  if (wrap) {
+    mark(wrap.querySelector(".surface"), "drop-over");
+    return () => moveGuest(id, { tableId: wrap.dataset.table });
+  }
+  const group = under.closest(".group");
+  if (group) {
+    mark(group, "drop-over");
+    return () => moveGuest(id, { tableId: groupTable(group) });
+  }
+  return null;
+}
+
+// Holding a dragged guest near the top or bottom of the guest list scrolls
+// it, faster the closer to the edge. Returns true if it scrolled.
+function autoScrollList(y) {
+  const r = panelEl.getBoundingClientRect();
+  if (!r.height) return false;
+  const EDGE = 64;
+  const speed = y < r.top + EDGE ? -(r.top + EDGE - y) : y > r.bottom - EDGE ? y - (r.bottom - EDGE) : 0;
+  if (!speed) return false;
+  const before = panelEl.scrollTop;
+  panelEl.scrollTop += clamp(speed / 4, -16, 16);
+  return panelEl.scrollTop !== before;
+}
+
 function clearDropHighlights() {
   document.querySelectorAll(".drop-over, .drop-before, .drop-after")
     .forEach(n => n.classList.remove("drop-over", "drop-before", "drop-after"));
@@ -236,27 +376,30 @@ const cardEl = document.getElementById("card");
 
 function openCard(guestId, source) {
   if (!guestId || store.readOnly) return;
-  if (ui.cardGuestId && ui.cardGuestId !== guestId) saveCardName();
+  if (ui.cardGuestId && ui.cardGuestId !== guestId) saveCardEdits();
   ui.cardGuestId = guestId;
   ui.cardSource = source;
   drawCard();
+  // Ready to type with a keyboard; on touch screens, don't pop up the
+  // on-screen keyboard just for opening the card.
   const input = cardEl.querySelector("input");
-  if (input) { input.focus({ preventScroll: true }); input.select(); }
+  if (input && mousePointer.matches) { input.focus({ preventScroll: true }); input.select(); }
 }
 
 function drawCard() {
   const p = store.plan;
   const found = locateGuest(p, ui.cardGuestId);
   if (!found) { closeCard(false); return; }
+  const guest = found.guest;
 
   const head = el("div", "card-head");
   head.append(el("span", "card-title", "Guest"), iconButton("icon-btn small", "×", "Close", () => closeCard()));
 
   const nameField = el("label", "field");
   const input = el("input", "card-name");
-  input.value = found.guest.name;
+  input.value = guest.name;
   input.maxLength = 120;
-  input.addEventListener("change", saveCardName);
+  input.addEventListener("change", saveCardEdits);
   input.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); closeCard(); }
     if (e.key === "Escape") closeCard(false);
@@ -277,30 +420,79 @@ function drawCard() {
   select.addEventListener("change", () => moveGuest(ui.cardGuestId, { tableId: select.value || null }));
   tableField.append(el("span", null, "Table"), select);
 
+  const noteField = el("label", "field");
+  const note = el("textarea", "card-note");
+  Object.assign(note, { rows: 2, maxLength: MAX_NOTE, placeholder: "e.g. vegetarian, seat at the end", value: guest.note || "" });
+  note.addEventListener("change", saveCardEdits);
+  note.addEventListener("keydown", e => { if (e.key === "Escape") closeCard(false); });
+  noteField.append(el("span", null, "Notes"), note);
+
   const foot = el("div", "card-foot");
   foot.append(
     textButton("btn danger-text", "Remove guest", () => removeGuest(ui.cardGuestId)),
     textButton("btn primary", "Done", () => closeCard()),
   );
 
-  cardEl.replaceChildren(head, nameField, tableField, foot);
+  cardEl.replaceChildren(head, nameField, tableField, noteField, renderPreferences(p, guest), foot);
   cardEl.hidden = false;
   highlightGuest();
   positionCard();
 }
 
-function saveCardName() {
-  const input = cardEl.querySelector(".card-name");
+// "Seating preferences": a line per kind, listing the people chosen.
+// Broken ones are shown in red. + adds someone, × removes them.
+function renderPreferences(p, guest) {
+  const section = el("div", "prefs");
+  section.append(el("span", "prefs-title", "Seating preferences"));
+  const broken = new Set(findConflicts(p).map(c => c.rule.id));
+  const mine = rulesFor(p, guest.id);
+
+  for (const type of RULE_TYPES) {
+    const line = el("div", "pref-line");
+    line.append(el("span", "pref-label", RULE_INFO[type].label));
+    const chips = el("div", "pref-chips");
+    for (const rule of mine.filter(r => r.type === type)) {
+      const other = locateGuest(p, otherGuestId(rule, guest.id)).guest;
+      const chip = el("span", "chip pref-chip" + (broken.has(rule.id) ? " broken" : ""));
+      chip.append(el("span", null, other.name), iconButton("chip-x", "×", "Remove this preference", () => removeRule(rule.id)));
+      if (broken.has(rule.id)) chip.title = "Not met at the moment";
+      chips.append(chip);
+    }
+    const add = iconButton("chip add-chip", ICONS.plus, "Add someone: " + RULE_INFO[type].label.toLowerCase(), () => {
+      const taken = new Set([guest.id, ...mine.filter(r => r.type === type).map(r => otherGuestId(r, guest.id))]);
+      openSearch(add, {
+        title: `${guest.name}: ${RULE_INFO[type].label.toLowerCase()}…`,
+        placeholder: "Search your guests",
+        candidates: everyoneExcept(taken),
+        heading: "Choose someone",
+        onPick: other => addRule(type, guest.id, other.id),
+      });
+    });
+    chips.append(add);
+    line.append(chips);
+    section.append(line);
+  }
+  return section;
+}
+
+// Saves the name and notes typed into the card.
+function saveCardEdits() {
   const found = ui.cardGuestId && locateGuest(store.plan, ui.cardGuestId);
-  if (!input || !found) return;
-  const value = cleanText(input.value);
-  if (value && value !== found.guest.name) renameGuest(ui.cardGuestId, value);
-  else input.value = found.guest.name;
+  if (!found) return;
+  const input = cardEl.querySelector(".card-name");
+  const note = cardEl.querySelector(".card-note");
+  const id = ui.cardGuestId;
+  if (input) {
+    const value = cleanText(input.value);
+    if (value && value !== found.guest.name) renameGuest(id, value);
+    else input.value = found.guest.name;
+  }
+  if (note && cleanNote(note.value) !== (found.guest.note || "")) setNote(id, note.value);
 }
 
 function closeCard(keepTyping = true) {
   if (!ui.cardGuestId) return;
-  if (keepTyping) saveCardName();
+  if (keepTyping) saveCardEdits();
   ui.cardGuestId = null;
   cardEl.hidden = true;
   cardEl.replaceChildren();
@@ -311,11 +503,14 @@ function highlightGuest() {
   document.querySelectorAll("[data-guest]").forEach(n => n.classList.toggle("selected", n.dataset.guest === ui.cardGuestId));
 }
 
+// Next to the guest on the floor or in the list, whichever is showing.
 // Unseated guests are only in the list.
 function positionCard() {
   if (!ui.cardGuestId) return;
-  const anchor = (ui.cardSource === "floor" && document.querySelector(`.label[data-guest="${ui.cardGuestId}"]`))
-    || document.querySelector(`.row[data-guest="${ui.cardGuestId}"]`);
+  const visible = node => node && node.getClientRects().length > 0 ? node : null;
+  const anchor = (ui.cardSource === "floor" && visible(document.querySelector(`.label[data-guest="${ui.cardGuestId}"]`)))
+    || visible(document.querySelector(`.row[data-guest="${ui.cardGuestId}"]`))
+    || visible(document.querySelector(`.label[data-guest="${ui.cardGuestId}"]`));
   if (!anchor) { closeCard(false); return; }
   placeNear(cardEl, anchor);
 }
@@ -334,7 +529,7 @@ function placeNear(panel, anchor) {
 
 // Pressing anywhere else closes the card (and keeps the name typed).
 document.addEventListener("pointerdown", e => {
-  if (ui.cardGuestId && !e.target.closest("#card, [data-guest]")) closeCard();
+  if (ui.cardGuestId && !e.target.closest("#card, #picker, [data-guest]")) closeCard();
 });
 panelEl.addEventListener("scroll", positionCard);
 window.addEventListener("resize", positionCard);

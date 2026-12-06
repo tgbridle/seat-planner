@@ -26,6 +26,9 @@ const viewport = (() => {
   let getBounds = () => null;
   let onBackgroundClick = () => {};
   let onChange = () => {};
+  let fitWhenShown = false; // fit() was asked for while the floor was hidden
+
+  const hidden = () => floor.clientWidth === 0; // e.g. the guest list tab on a phone
 
   const size = () => ({ w: floor.clientWidth, h: floor.clientHeight });
 
@@ -51,6 +54,8 @@ const viewport = (() => {
   }
 
   function apply() {
+    if (hidden()) return;
+    if (fitWhenShown) { fitWhenShown = false; fit(); return; }
     view.z = clamp(view.z, minZoom(), MAX_ZOOM);
     clampPan();
     room.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
@@ -81,6 +86,7 @@ const viewport = (() => {
 
   // Show the whole plan, no bigger than 100%.
   function fit() {
+    if (hidden()) { fitWhenShown = true; return; }
     const b = getBounds();
     if (!b) return;
     const { w, h } = size();

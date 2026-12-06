@@ -64,6 +64,19 @@ function seatLayout(shape, n) {
 
 // LABEL_W must match .label's max-width in app.css, and stay below SPACING
 // so names on neighbouring seats don't overlap.
+// The seats either side of seat i, for "sits next to" preferences.
+// Seats go round round, oval and square tables in order, so the first and
+// last are neighbours. A rectangle has two separate rows (seatLayout puts
+// the top row first), each running left to right.
+function neighbourSeats(table, i) {
+  const n = table.seats.length;
+  if (n < 2) return [];
+  if (table.shape !== "rect") return [...new Set([(i + n - 1) % n, (i + 1) % n])].filter(j => j !== i);
+  const top = Math.ceil(n / 2);
+  const [start, end] = i < top ? [0, top] : [top, n];
+  return [i - 1, i + 1].filter(j => j >= start && j < end);
+}
+
 const LABEL_W = 96, LABEL_H = 26, SEAT_R = 16, LABEL_OFFSET = 22, MENU_H = 56, PAD = 12;
 
 // The box a table needs for its top, seats, name labels and menu.

@@ -1,12 +1,19 @@
 "use strict";
 // The event name in the top bar, the menu for switching between events,
-// the "Saved" indicator, and the account menu.
+// the "+" new event button, the "Saved" indicator, and the account menu
+// (with backups).
 
 const editEventName = () => startEdit(eventNameEl, () => store.plan.eventName, renameEvent);
 eventNameEl.addEventListener("click", editEventName);
 
 const eventMenu = bindPopover(document.getElementById("eventSwitch"), document.getElementById("eventMenu"), fillEventMenu);
-bindPopover(document.getElementById("accountBtn"), document.getElementById("accountMenu"), fillAccountMenu);
+
+// A new, empty event, straight into naming it.
+function newEvent() {
+  store.createEvent();
+  editEventName();
+}
+document.getElementById("newEvent").addEventListener("click", newEvent);
 
 function fillEventMenu(menu) {
   const list = el("ul", "event-list");
@@ -27,12 +34,9 @@ function fillEventMenu(menu) {
     list.append(row);
   }
 
-  const create = labelButton("menu-item", ICONS.plus, "New event", () => {
-    eventMenu.close();
-    store.createEvent();
-    editEventName(); // straight into naming it
-  });
-  menu.replaceChildren(el("div", "menu-label", "Your events"), list, el("div", "menu-divider"), create);
+  const create = labelButton("menu-item", ICONS.plus, "New event", () => { eventMenu.close(); newEvent(); });
+  const sample = labelButton("menu-item", ICONS.sparkle, "Explore a sample wedding", () => { eventMenu.close(); openSample(); });
+  menu.replaceChildren(el("div", "menu-label", "Your events"), list, el("div", "menu-divider"), create, sample);
 }
 
 async function deleteEvent(event) {
@@ -48,22 +52,59 @@ async function deleteEvent(event) {
   }
 }
 
+const accountMenu = bindPopover(document.getElementById("accountBtn"), document.getElementById("accountMenu"), fillAccountMenu);
+
 function fillAccountMenu(menu) {
-  const signOut = labelButton("menu-item", ICONS.logout, "Sign out");
-  signOut.disabled = true;
-  signOut.append(el("span", "soon", "Coming soon"));
+  const backup = labelButton("menu-item", ICONS.download, "Download a backup", () => { accountMenu.close(); downloadBackup(); });
+  const restore = labelButton("menu-item", ICONS.upload, "Restore from a backup", () => { accountMenu.close(); restoreFile.click(); });
+  const signIn = labelButton("menu-item", ICONS.logout, "Sign in to save online");
+  signIn.disabled = true;
+  signIn.append(el("span", "soon", "Coming soon"));
   menu.replaceChildren(
-    el("div", "menu-label", store.user.name),
-    el("p", "menu-note", "This is a test account. Your events are saved in this browser on this device."),
+    el("div", "menu-label", "Your plans"),
+    el("p", "menu-note", "Plans save automatically in this browser on this device. Download a backup to keep a copy, or to move your plans to another device."),
+    backup,
+    restore,
     el("div", "menu-divider"),
-    signOut,
+    signIn,
   );
 }
 
 function renderAccount() {
-  document.getElementById("accountBtn").textContent = initials(store.user.name);
-  document.getElementById("accountBtn").title = store.user.name;
+  const button = document.getElementById("accountBtn");
+  button.innerHTML = ICONS.person;
+  button.title = "Your plans and backups";
 }
+
+// ----- Backups -----
+// A file holding every event, which can be restored here or on another
+// device. Restoring adds the events alongside the ones already here.
+
+const BACKUP_APP = "seat-planner";
+const restoreFile = document.getElementById("restoreFile");
+
+function downloadBackup() {
+  const events = store.exportAll();
+  const backup = { app: BACKUP_APP, version: 1, savedAt: new Date().toISOString(), events };
+  const date = new Date().toISOString().slice(0, 10);
+  downloadFile(`seat-planner-backup-${date}.json`, JSON.stringify(backup), "application/json");
+  toast(`Backup downloaded (${plural(events.length, "event")})`);
+}
+
+restoreFile.addEventListener("change", async () => {
+  const file = restoreFile.files[0];
+  restoreFile.value = "";
+  if (!file) return;
+  let backup = null;
+  try {
+    if (file.size > 20_000_000) throw new Error("too big");
+    backup = JSON.parse(await file.text());
+  } catch { /* handled below */ }
+  const plans = backup && backup.app === BACKUP_APP && Array.isArray(backup.events) ? backup.events : null;
+  if (!plans) { toast("That file isn't a Seat Planner backup."); return; }
+  const added = store.importAll(plans);
+  toast(added ? `Restored ${plural(added, "event")}` : "There were no plans in that backup.");
+});
 
 // "Saved" with a tick, or a warning if the browser wouldn't store it.
 function renderSaveStatus() {

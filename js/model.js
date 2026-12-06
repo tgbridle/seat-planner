@@ -8,10 +8,11 @@
 //     tables: [{ id, name, shape, x, y, seats: [guest | null, ...] }],
 //     unseated: [guest, ...],   // guests without a table ("Guest list (unseated)")
 //     venueCapacity: 120,       // how many people the venue holds, or null if not set
+//     rules: [{ id, type, a, b }], // seating preferences between two guests (see RULE_TYPES)
 //     nextGuest: 7,             // number for the next "Guest N"
 //     nextTable: 2,             // number for the next "Table N"
 //   }
-//   guest = { id, name }
+//   guest = { id, name, note? }  // note: free text, e.g. "vegetarian"
 //
 // A table's seats list is its chairs, so its length is the table's capacity
 // and null means an empty chair. x/y is the centre of the table top.
@@ -22,19 +23,24 @@ const DEFAULT_SEATS = 6;
 const MAX_SEATS = 100;
 const MAX_GUESTS = 2000;
 const MAX_CAPACITY = 100000;
+const MAX_NOTE = 500;
+const MAX_RULES = 2000;
 const UNSEATED_LABEL = "Guest list (unseated)";
+
+// Seating preferences between two guests (a and b, either way round).
+const RULE_TYPES = ["sameTable", "differentTable", "nextTo", "notNextTo"];
 
 const newGuest = name => ({ id: uid(), name });
 
-function createPlan(eventName, { sampleGuests = false } = {}) {
-  const seats = Array(DEFAULT_SEATS).fill(null);
-  if (sampleGuests) seats.forEach((_, i) => { seats[i] = newGuest("Guest " + (i + 1)); });
+// A new plan: one empty table.
+function createPlan(eventName) {
   return {
     eventName,
-    tables: [{ id: uid(), name: "Table 1", shape: "rect", x: null, y: null, seats }],
+    tables: [{ id: uid(), name: "Table 1", shape: "round", x: null, y: null, seats: Array(8).fill(null) }],
     unseated: [],
     venueCapacity: null,
-    nextGuest: sampleGuests ? DEFAULT_SEATS + 1 : 1,
+    rules: [],
+    nextGuest: 1,
     nextTable: 2,
   };
 }
@@ -56,7 +62,10 @@ function normalizePlan(raw) {
   const guest = g => {
     if (!g || typeof g !== "object" || guestCount >= MAX_GUESTS) return null;
     guestCount++;
-    return { id: id(g.id), name: cleanText(g.name) || "Guest" };
+    const result = { id: id(g.id), name: cleanText(g.name) || "Guest" };
+    const note = cleanNote(g.note);
+    if (note) result.note = note;
+    return result;
   };
 
   const tables = raw.tables.filter(t => t && typeof t === "object").slice(0, 500).map((t, i) => {
@@ -83,11 +92,40 @@ function normalizePlan(raw) {
     venueCapacity: Number.isInteger(raw.venueCapacity) && raw.venueCapacity > 0 && raw.venueCapacity <= MAX_CAPACITY
       ? raw.venueCapacity : null,
   };
+  plan.rules = cleanRules(plan, Array.isArray(raw.rules) ? raw.rules : []);
   const count = allGuests(plan).length;
   plan.nextGuest = Number.isInteger(raw.nextGuest) && raw.nextGuest > count ? raw.nextGuest : count + 1;
   plan.nextTable = Number.isInteger(raw.nextTable) && raw.nextTable > tables.length ? raw.nextTable : tables.length + 1;
   return plan;
 }
+
+// Notes keep their line breaks, unlike names.
+const cleanNote = value => (typeof value === "string" ? value.trim().slice(0, MAX_NOTE) : "");
+
+// Only valid rules between two different guests who are in the plan,
+// with no repeats (the same two people and type, in either order).
+function cleanRules(plan, rules) {
+  const guestIds = new Set(allGuests(plan).map(g => g.id));
+  const seen = new Set();
+  const result = [];
+  for (const r of rules) {
+    if (!r || !RULE_TYPES.includes(r.type) || r.a === r.b || !guestIds.has(r.a) || !guestIds.has(r.b)) continue;
+    const key = r.type + ":" + [r.a, r.b].sort().join(":");
+    if (seen.has(key) || result.length >= MAX_RULES) continue;
+    seen.add(key);
+    result.push({ id: typeof r.id === "string" && /^[w-]{1,40}$/.test(r.id) ? r.id : uid(), type: r.type, a: r.a, b: r.b });
+  }
+  return result;
+}
+
+// After guests are removed, drop any rules that mention them.
+function pruneRules(plan) {
+  const guestIds = new Set(allGuests(plan).map(g => g.id));
+  plan.rules = plan.rules.filter(r => guestIds.has(r.a) && guestIds.has(r.b));
+}
+
+const rulesFor = (plan, guestId) => plan.rules.filter(r => r.a === guestId || r.b === guestId);
+const otherGuestId = (rule, guestId) => (rule.a === guestId ? rule.b : rule.a);
 
 const findTable = (plan, id) => plan.tables.find(t => t.id === id);
 const guestsOf = table => table.seats.filter(Boolean);

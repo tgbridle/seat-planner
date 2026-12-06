@@ -4,6 +4,7 @@ A web app to help couples plan their wedding seating. To be possibly extended to
 
 **Live site:** https://tgbridle.github.io/seat-planner
 **The planner:** https://tgbridle.github.io/seat-planner/app.html
+**A sample wedding to explore:** https://tgbridle.github.io/seat-planner/app.html#sample
 
 ## Who it's for
 
@@ -13,17 +14,20 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 
 - Lay out tables on a floor plan: drag them around, change shape and number of seats (type a number, or press + and -), split them.
 - Zoom and pan the floor: pinch on a trackpad or touch screen, Ctrl + mouse wheel, or drag empty floor.
-- Add guests, drag them between tables or onto the unseated guest list, and reorder them in the guest list.
-- Import a guest list from Excel, CSV or Numbers. It finds name, table, party and RSVP columns, and can seat everyone automatically.
+- Add guests, drag them between tables or onto the unseated guest list, and reorder guests and tables in the list. Works with a mouse or a finger.
+- Give guests notes (like "vegetarian") and seating preferences: same table as, different table from, next to, not next to.
+- Broken preferences are flagged on the floor and in the list, with one-click fixes.
+- Import a guest list from Excel, CSV or Numbers. It finds name, table, party, RSVP and notes columns, and can seat everyone automatically.
 - Set the venue capacity and see how many places are left.
-- Keep several events. They save automatically, with undo and redo.
-- Share a view-only link to a plan.
+- Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
+- Explore a sample wedding, share a view-only link, and send feedback.
+- On phones, the floor plan and guest list each get the whole screen, with tabs to switch.
 
 ## Current limits
 
-- **Accounts:** there's one built-in test user. Events are saved in the browser on that device, so they don't follow you to another computer.
-- **Sharing:** a share link holds a snapshot of the plan inside the link itself. Later changes need a new link. Inviting editors needs online accounts and is marked "coming soon".
-- **Dragging guests** uses the browser's drag and drop, which doesn't work on phones and tablets. There you can move a guest by tapping them and choosing a table.
+- **Accounts:** plans are saved in the browser on that device, so they don't follow you to another computer. Use "Download a backup" (the person icon) to move them.
+- **Sharing:** a share link holds a snapshot of the plan inside the link itself. Later changes need a new link. Notes and seating preferences are private and left out. Inviting editors needs online accounts and is marked "coming soon".
+- **Feedback:** the Feedback button stays hidden until a Google Form is connected in `js/feedback.js`.
 
 ## How it's built
 
@@ -36,15 +40,20 @@ Plain HTML, CSS and JavaScript, with no framework and no build step.
 | `css/app.css` | All the planner's styles |
 | `js/util.js` | Small helpers: building elements, icons, menus, dialogs, messages |
 | `js/model.js` | What a seating plan is, and basic changes to it |
-| `js/geometry.js` | Table sizes, seat positions, finding space for new tables |
+| `js/geometry.js` | Table sizes, seat positions and neighbours, finding space for new tables |
+| `js/rules.js` | Seating preferences: when they're broken, and how to fix them |
+| `js/sample.js` | The sample wedding |
 | `js/storage.js` | Saving and loading events (the only file that would change for online accounts) |
 | `js/store.js` | The open event, undo/redo, and every action you can take |
 | `js/viewport.js` | Zooming and panning the floor |
-| `js/render.js` | Drawing the tables and the guest list |
-| `js/interactions.js` | Dragging tables and guests, renaming, the guest card |
-| `js/events-ui.js` | Switching events, the account menu, the "Saved" indicator |
+| `js/render.js` | Drawing the tables, the guest list and the conflict warnings |
+| `js/interactions.js` | Dragging (mouse and finger), renaming, the guest card |
+| `js/picker.js` | The guest search box ("Add guest", choosing preferences) |
+| `js/events-ui.js` | Switching events, backups, the "Saved" indicator |
 | `js/import.js` | Importing a guest list from a spreadsheet |
 | `js/share.js` | Share links and the view-only mode |
+| `js/dialogs.js` | The welcome screen and the conflicts list |
+| `js/feedback.js` | The feedback form (sent to a Google Form) |
 | `js/main.js` | Starts the app and connects everything |
 
 The scripts load in that order, and each file uses what the files above it define. The spreadsheet reader ([SheetJS](https://sheetjs.com)) is only downloaded when someone imports a file.

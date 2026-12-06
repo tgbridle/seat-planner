@@ -201,6 +201,7 @@ button:disabled { cursor: default; }
 .save-status svg { width: 13px; height: 13px; }
 .save-status.error { color: var(--danger); }
 
+.avatar svg { width: 18px; height: 18px; }
 .avatar {
   width: 34px;
   height: 34px;
@@ -626,7 +627,10 @@ button:disabled { cursor: default; }
 .card {
   position: absolute;
   z-index: 50;
-  width: 260px;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   padding: 14px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -648,7 +652,7 @@ button:disabled { cursor: default; }
 }
 .field { display: block; margin-bottom: 10px; }
 .field > span { display: block; margin-bottom: 4px; font-size: 0.75rem; color: var(--muted); }
-.field input, .field select, .input {
+.field input, .field select, .field textarea, .input {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -656,7 +660,8 @@ button:disabled { cursor: default; }
   background: var(--bg);
   color: var(--ink);
 }
-.field input:focus, .field select:focus, .input:focus { outline: none; border-color: var(--accent); }
+.field input:focus, .field select:focus, .field textarea:focus, .input:focus { outline: none; border-color: var(--accent); }
+.field textarea { resize: vertical; font: inherit; line-height: 1.4; }
 .card-foot {
   display: flex;
   justify-content: space-between;
@@ -886,6 +891,7 @@ button:disabled { cursor: default; }
   text-align: center;
   user-select: none;
   letter-spacing: -2px;
+  touch-action: none; /* a finger on the handle drags instead of scrolling */
 }
 
 .gname {
@@ -1003,7 +1009,9 @@ button:disabled { cursor: default; }
   box-shadow: var(--shadow-lg);
   animation: pop-in 0.15s ease-out;
 }
-.toast button { padding: 4px 12px; border-radius: 999px; color: var(--accent); font-weight: 600; }
+.toast { pointer-events: none; } /* taps go through to whatever's underneath... */
+.toast button { pointer-events: auto; padding: 4px 12px; border-radius: 999px; color: var(--accent); font-weight: 600; } /* ...except its button */
+.table-bar-open .toast { bottom: 150px; } /* above the docked table menu */
 .toast button:hover { background: rgba(255, 255, 255, 0.12); }
 
 /* ---------- View-only mode (opened from a share link) ---------- */
@@ -1026,18 +1034,254 @@ button:disabled { cursor: default; }
 .read-only .seat.open { pointer-events: none; }
 .read-only .label:hover { background: none; box-shadow: none; }
 
-/* ---------- Small screens: list goes below the floor ---------- */
+/* ---------- Seating conflicts ---------- */
+.seat.conflict { border: 2px solid var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+.label.conflict .gtext { color: var(--danger); }
+.conflict-badge {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px 2px 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--card);
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+/* Round tables have seats near every corner, so the badge goes inside, top centre */
+.surface.shape-round .conflict-badge, .surface.shape-oval .conflict-badge { top: 10%; right: auto; left: 50%; translate: -50% 0; }
+.conflict-badge svg { width: 13px; height: 13px; }
+.row.conflict .gname { color: var(--danger); }
+.warn-mark, .note-mark { display: inline-flex; flex: none; margin-left: 2px; }
+.warn-mark svg, .note-mark svg { width: 15px; height: 15px; }
+.warn-mark { color: var(--danger); }
+.note-mark { color: var(--faint); }
+/* A small dot on seats of guests with notes */
+.seat.has-note::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1.5px solid var(--card);
+}
+
+.conflicts-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 600;
+  text-align: left;
+}
+.conflicts-btn:hover { box-shadow: inset 0 0 0 1.5px var(--danger); }
+.conflicts-btn svg { width: 18px; height: 18px; flex: none; }
+
+.conflict-list { list-style: none; margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.conflict-item { padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: 10px; }
+.dialog .conflict-text { color: var(--ink); line-height: 1.45; }
+.conflict-fixes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.btn.quiet { border-color: transparent; color: var(--muted); }
+
+/* ---------- Seating preferences, in the guest card ---------- */
+.prefs { margin: 2px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.prefs-title {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pref-line { display: grid; grid-template-columns: 96px 1fr; gap: 6px; align-items: start; padding: 4px 0; }
+.pref-label { padding-top: 4px; font-size: 0.75rem; color: var(--muted); }
+.pref-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pref-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 9px; font-size: 0.8rem; }
+.pref-chip.broken { background: var(--danger-soft); color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.chip-x { width: 18px; height: 18px; border-radius: 50%; color: var(--muted); font-size: 13px; line-height: 18px; }
+.chip-x:hover { background: var(--danger); color: var(--card); }
+.add-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px dashed var(--accent);
+  background: none;
+  color: var(--accent);
+}
+.add-chip svg { width: 13px; height: 13px; }
+.add-chip:hover { background: var(--accent-soft); }
+
+/* ---------- Welcome (first visit) ---------- */
+.welcome-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.welcome-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+.welcome-choice:hover { border-color: var(--accent); background: var(--accent-soft); }
+.welcome-choice > svg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.welcome-choice strong { display: block; font-weight: 600; }
+.welcome-choice span span { color: var(--muted); font-size: 0.85rem; }
+.welcome .hint { margin-bottom: 8px; }
+
+/* ---------- Feedback ---------- */
+.rating { display: flex; gap: 8px; margin: 16px 0 14px; }
+.rating-btn {
+  flex: 1;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 1.5rem;
+  filter: grayscale(0.7);
+  transition: border-color 0.15s, background 0.15s, filter 0.15s, transform 0.15s;
+}
+.rating-btn:hover { filter: none; transform: translateY(-2px); }
+.rating-btn[aria-checked="true"] { filter: none; border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- Dragging with a finger ---------- */
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 200;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ---------- Docked table menu (phones and touch screens) ---------- */
+.table-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+}
+.bar-title {
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-align: center;
+}
+/* Wraps onto two rows rather than hiding buttons off the edge */
+.table-menu.compact {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 4px;
+  transform: none;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  animation: none;
+}
+.table-menu.compact .menu-btn.icon { width: 40px; height: 40px; }
+.table-menu.compact .menu-sep { display: none; }
+.table-bar-open .zoom { display: none; } /* pinch still zooms */
+
+/* Bigger tap targets for fingers, without changing how things look */
+@media (pointer: coarse) {
+  .seat::after, .x::after, .add-pill::after { content: ""; position: absolute; inset: -8px; }
+  .x, .add-pill { position: relative; }
+  .label .x { position: absolute; }
+  .handle { width: 32px; font-size: 1.1rem; }
+  .row { min-height: 44px; }
+}
+
+/* ---------- Phones: tabs switch between the floor and the list ---------- */
+.view-switch { display: none; }
+.tab-count:empty { display: none; }
+.tab-count {
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--card);
+  font-size: 0.75rem;
+}
+
 @media (max-width: 860px) {
-  .app { height: auto; }
   .topbar, .layout { grid-template-columns: minmax(0, 1fr); }
+  .layout { grid-template-rows: minmax(0, 1fr); }
   .topbar-main { grid-template-columns: auto minmax(0, 1fr); padding: 8px 12px 0; }
   .topbar-main .spacer { display: none; }
   .topbar-side { justify-content: center; padding: 4px 12px 8px; }
-  .stage { height: 70vh; height: 70dvh; }
-  .panel { border-left: none; border-top: 1px solid var(--line); overflow: visible; }
-  .save-status .text { display: none; }
+  .panel { border-left: none; }
+  .stats { position: static; } /* scrolls away, so the list gets the whole screen */
+  .save-status .text, .btn-text { display: none; }
   .popover.right { right: auto; left: 50%; translate: -50% 0; }
+
+  .view-switch {
+    flex: none;
+    display: flex;
+    gap: 4px;
+    padding: 6px 12px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .view-switch button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    border-radius: 10px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .view-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+  body[data-view="floor"] .panel { display: none; }
+  body[data-view="list"] .stage { display: none; }
 }
+
 @media (max-width: 520px) {
   .brand { display: none; }
   .topbar-main { grid-template-columns: minmax(0, 1fr); }

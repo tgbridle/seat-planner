@@ -6,6 +6,7 @@
 //   Table                        (optional) which table they sit at
 //   Party / Group / Household    (optional) people to keep together
 //   RSVP / Attending / Status    (optional) to leave out people who declined
+//   Notes / Dietary / Comments   (optional) kept as the guest's notes
 // With no headings, it uses the column that looks most like names.
 //
 // Then it asks where to seat everyone: at the tables from the Table
@@ -53,6 +54,7 @@ const HEADINGS = {
   table: /^table( ?(name|no|number|#|assignment))?$|^seating$/,
   group: /^(party|group|household|family|invite|invitation)( ?(name|id|no|number))?$/,
   rsvp: /^rsvp( ?status)?$|^attending$|^response$|^status$/,
+  note: /^notes?$|^comments?$|^diet(ary)?( (requirements?|needs|notes))?$|^allerg(y|ies)$|^special requirements?$/,
 };
 const DECLINED = /^(no|n|declined?|not attending|regrets?|can'?t come|cannot attend)$/i;
 
@@ -102,6 +104,7 @@ function analyzeRows(rows) {
       table: cleanText(cell(row, "table"), 80),
       group: cell(row, "group").toLowerCase(),
       declined: DECLINED.test(cell(row, "rsvp")),
+      note: cleanNote(cell(row, "note")),
     });
     if (guests.length >= MAX_GUESTS) break;
   }
@@ -110,13 +113,20 @@ function analyzeRows(rows) {
   const heading = field => header[columns[field]] || "";
   if (columns.name != null) described.names = heading("name") || "the first text column";
   else described.names = [heading("first"), heading("last")].filter(Boolean).join(" + ");
-  for (const field of ["table", "group", "rsvp"]) {
+  for (const field of ["table", "group", "rsvp", "note"]) {
     if (columns[field] != null) described[field] = heading(field);
   }
   return { guests, columns: described };
 }
 
 // ================= Seating the imported guests =================
+
+// A guest for the plan, with their notes if the file had any.
+function importedGuest(g) {
+  const guest = newGuest(g.name);
+  if (g.note) guest.note = g.note;
+  return guest;
+}
 
 // Natural order, so "Table 2" comes before "Table 10".
 const naturalSort = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
@@ -137,8 +147,8 @@ function seatByTableColumn(p, guests) {
     p.tables.push(table);
   }
   for (const g of guests) {
-    if (g.table) seatGuest(findTableByLabel(p, g.table), newGuest(g.name));
-    else p.unseated.push(newGuest(g.name));
+    if (g.table) seatGuest(findTableByLabel(p, g.table), importedGuest(g));
+    else p.unseated.push(importedGuest(g));
   }
 }
 
@@ -166,7 +176,7 @@ function seatAutomatically(p, guests, keepGroups) {
         table = newTable(p, last.shape, size);
         p.tables.push(table);
       }
-      for (const g of chunk) seatGuest(table, newGuest(g.name));
+      for (const g of chunk) seatGuest(table, importedGuest(g));
     }
   }
 }
@@ -189,7 +199,7 @@ function importGuests(guests, options) {
     }
     if (options.mode === "table") seatByTableColumn(p, prepared.added);
     else if (options.mode === "auto") seatAutomatically(p, prepared.added, options.keepGroups);
-    else p.unseated.push(...prepared.added.map(g => newGuest(g.name)));
+    else p.unseated.push(...prepared.added.map(g => importedGuest(g)));
   });
   viewport.fit();
   toast(`Imported ${plural(prepared.added.length, "guest")}`, { label: "Undo", run: () => store.undo() });
@@ -209,8 +219,9 @@ function startImport() {
     el("h2", "serif", "Import a guest list"),
     el("p", null, "Choose an Excel, CSV or Numbers file with one guest per row. "
       + "Put the names in a Name column (or First name and Last name)."),
-    el("p", "hint", "Optional columns: Table (where they sit), Party (people to keep together) "
-      + "and RSVP (so anyone who said no is left out). You'll see what was found before anything changes."),
+    el("p", "hint", "Optional columns: Table (where they sit), Party (people to keep together), "
+      + "RSVP (so anyone who said no is left out) and Notes (like dietary needs). "
+      + "You'll see what was found before anything changes."),
   );
   const choose = textButton("btn primary", "Choose file", () => fileInput.click());
   openDialog(body, dialogFoot(templateButton(), textButton("btn", "Cancel", closeDialog), choose));
@@ -287,6 +298,7 @@ function showImportDialog(fileName, { guests, columns }) {
   if (columns.table) usedColumns.push(`tables from "${columns.table}"`);
   if (columns.group) usedColumns.push(`parties from "${columns.group}"`);
   if (columns.rsvp) usedColumns.push(`RSVPs from "${columns.rsvp}"`);
+  if (columns.note) usedColumns.push(`notes from "${columns.note}"`);
   body.append(found, el("p", "hint", usedColumns.join(", ") + "."), preview);
 
   // Where to seat them
@@ -348,11 +360,11 @@ function showImportDialog(fileName, { guests, columns }) {
 
 function downloadTemplate() {
   const csv = [
-    "First name,Last name,Table,Party,RSVP",
-    "Jane,Smith,1,Smith family,Yes",
-    "John,Smith,1,Smith family,Yes",
-    "Priya,Patel,2,,Yes",
-    "Tom,Brown,,,No",
+    "First name,Last name,Table,Party,RSVP,Notes",
+    "Jane,Smith,1,Smith family,Yes,Vegetarian",
+    "John,Smith,1,Smith family,Yes,",
+    "Priya,Patel,2,,Yes,Nut allergy",
+    "Tom,Brown,,,No,",
   ].join("\r\n");
   downloadFile("guest-list-template.csv", csv, "text/csv");
 }

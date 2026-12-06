@@ -6,6 +6,7 @@
 // is never sent to any server). Opening the link shows the plan view only,
 // with an option to save a copy. The link is a snapshot: later changes need
 // a new link. Inviting editors needs accounts, so it's shown as coming soon.
+// Guest notes and seating preferences are private, so they're left out.
 
 const PUBLIC_APP_URL = "https://tgbridle.github.io/seat-planner/app.html";
 const SHARE_PREFIX = "#share=1.";
@@ -91,7 +92,8 @@ async function openShareDialog() {
   const body = el("div", "dialog-body");
   body.append(
     el("h2", "serif", "Share this plan"),
-    el("p", null, "Anyone with this link can see your seating plan. They can't change it."),
+    el("p", null, "Anyone with this link can see your seating plan. They can't change it. "
+      + "Guest notes and seating preferences stay private and aren't included."),
   );
 
   const linkSection = el("div", "dialog-section");

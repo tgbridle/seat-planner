@@ -1,29 +1,30 @@
 "use strict";
-// The "Add guest" picker. Opens from "Add guest" (on a table or in the
-// list) or from an empty seat, and offers:
-//   - a new guest (type their name first, or leave it blank and name them after)
-//   - anyone already in the plan who isn't here yet, to move them here
+// A floating guest search box, used for:
+//   - "Add guest" (on a table, in the list, or an empty seat): add someone
+//     new, or move anyone already in the plan who isn't here yet
+//   - picking the other person for a seating preference
 // Typing filters the list. Up/Down arrows move, Enter chooses, Escape closes.
 
 const pickerEl = document.getElementById("picker");
 let pickerAnchor = null;
 
-// target: { tableId (null = "Guest list (unseated)"), seatIndex (optional) }
-// source: "floor" or "panel", for where the new guest's card opens.
-function openPicker(anchor, target, source) {
+// options:
+//   title        heading
+//   placeholder  text in the empty search box
+//   newGuest     (typed) => void; if given, the first option adds a new guest
+//   candidates   [{ guest, where, unseated }] people to choose from
+//   heading      label above the candidates
+//   onPick       (guest) => void
+function openSearch(anchor, { title, placeholder, newGuest, candidates, heading, onPick }) {
   if (store.readOnly) return;
-  closeCard();
   pickerAnchor = anchor;
-  const table = target.tableId && findTable(store.plan, target.tableId);
-  const where = table ? table.name : "the unseated guest list";
 
   const head = el("div", "card-head");
-  head.append(el("span", "card-title", target.seatIndex != null ? `Seat at ${where}` : `Add to ${where}`),
-    iconButton("icon-btn small", "×", "Close", closePicker));
+  head.append(el("span", "card-title", title), iconButton("icon-btn small", "×", "Close", closePicker));
 
   const input = el("input", "input");
-  Object.assign(input, { type: "search", placeholder: "New name, or search your guests", maxLength: 120, autocomplete: "off" });
-  input.setAttribute("aria-label", "Guest name");
+  Object.assign(input, { type: "search", placeholder, maxLength: 120, autocomplete: "off" });
+  input.setAttribute("aria-label", placeholder);
   const list = el("ul", "picker-list");
   list.setAttribute("role", "listbox");
 
@@ -36,6 +37,7 @@ function openPicker(anchor, target, source) {
   };
 
   const setActive = i => {
+    if (!options.length) return;
     active = clamp(i, 0, options.length - 1);
     options.forEach((o, j) => o.node.classList.toggle("active", j === active));
     options[active].node.scrollIntoView({ block: "nearest" });
@@ -56,34 +58,31 @@ function openPicker(anchor, target, source) {
       list.append(node);
     };
 
-    // New guest
-    const fresh = el("li", "picker-option new");
-    fresh.innerHTML = ICONS.plus;
-    fresh.append(el("span", "picker-name", typed ? `Add "${typed}" as a new guest` : "Add a new guest"));
-    addOption(fresh, () => {
-      const id = addGuest(target.tableId, target.seatIndex, typed);
-      if (!typed) openCard(id, source); // no name yet: straight into naming them
-    });
-
-    // Everyone else, unseated guests first
-    const others = guestsElsewhere(target.tableId).filter(c => c.guest.name.toLowerCase().includes(query));
-    if (others.length) list.append(el("li", "picker-section", "Move someone here"));
-    else if (query) list.append(el("li", "picker-empty", "No one in your plan matches."));
-    for (const { guest, table: from } of others.slice(0, 100)) {
-      const item = el("li", "picker-option");
-      item.append(highlighted(guest.name, query), el("span", "picker-where" + (from ? "" : " unseated"), from ? from.name : "Unseated"));
-      addOption(item, () => moveGuest(guest.id, target));
+    if (newGuest) {
+      const fresh = el("li", "picker-option new");
+      fresh.innerHTML = ICONS.plus;
+      fresh.append(el("span", "picker-name", typed ? `Add "${typed}" as a new guest` : "Add a new guest"));
+      addOption(fresh, () => newGuest(typed));
     }
-    // With a search, jump to the first match; otherwise to "new guest".
-    setActive(query && others.length ? 1 : 0);
+
+    const matches = candidates.filter(c => c.guest.name.toLowerCase().includes(query));
+    if (matches.length) list.append(el("li", "picker-section", heading));
+    else list.append(el("li", "picker-empty", query ? "No one in your plan matches." : "No one else in your plan yet."));
+    for (const { guest, where, unseated } of matches.slice(0, 100)) {
+      const item = el("li", "picker-option");
+      item.append(highlighted(guest.name, query), el("span", "picker-where" + (unseated ? " unseated" : ""), where));
+      addOption(item, () => onPick(guest));
+    }
+    // With a search, jump to the first match rather than "new guest".
+    setActive(newGuest && query && matches.length ? 1 : 0);
   };
 
   input.addEventListener("input", fill);
   input.addEventListener("keydown", e => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
-    else if (e.key === "Enter") { e.preventDefault(); choose(options[active]); }
-    else if (e.key === "Escape") { e.preventDefault(); closePicker(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (options[active]) choose(options[active]); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePicker(); }
   });
 
   pickerEl.replaceChildren(head, input, list);
@@ -93,6 +92,26 @@ function openPicker(anchor, target, source) {
   input.focus({ preventScroll: true });
 }
 
+// "Add guest": someone new, or move someone here.
+// target: { tableId (null = the unseated guest list), seatIndex (optional) }
+// source: "floor" or "panel", for where a new guest's card opens.
+function openPicker(anchor, target, source) {
+  closeCard();
+  const table = target.tableId && findTable(store.plan, target.tableId);
+  const where = table ? table.name : "the unseated guest list";
+  openSearch(anchor, {
+    title: target.seatIndex != null ? `Seat at ${where}` : `Add to ${where}`,
+    placeholder: "New name, or search your guests",
+    newGuest: typed => {
+      const id = addGuest(target.tableId, target.seatIndex, typed);
+      if (!typed) openCard(id, source); // no name yet: straight into naming them
+    },
+    candidates: guestsElsewhere(target.tableId),
+    heading: "Move someone here",
+    onPick: guest => moveGuest(guest.id, target),
+  });
+}
+
 function closePicker() {
   if (pickerEl.hidden) return;
   pickerEl.hidden = true;
@@ -100,14 +119,23 @@ function closePicker() {
   pickerAnchor = null;
 }
 
-// Guests not at this table: "Guest list (unseated)" first, then table by table.
+const describeWhere = found => (found.table ? { where: found.table.name, unseated: false } : { where: "Unseated", unseated: true });
+
+// Guests not at this table: unseated first, then table by table.
 function guestsElsewhere(tableId) {
   const p = store.plan;
-  const found = tableId ? p.unseated.map(guest => ({ guest, table: null })) : [];
+  const found = tableId ? p.unseated.map(guest => ({ guest, where: "Unseated", unseated: true })) : [];
   for (const table of p.tables) {
-    if (table.id !== tableId) found.push(...guestsOf(table).map(guest => ({ guest, table })));
+    if (table.id !== tableId) found.push(...guestsOf(table).map(guest => ({ guest, where: table.name, unseated: false })));
   }
   return found;
+}
+
+// Everyone except the given guests, for picking a preference partner.
+function everyoneExcept(excludeIds) {
+  return allGuests(store.plan)
+    .filter(g => !excludeIds.has(g.id))
+    .map(guest => ({ guest, ...describeWhere(locateGuest(store.plan, guest.id)) }));
 }
 
 // The name with the searched-for part in bold (built from text nodes, so

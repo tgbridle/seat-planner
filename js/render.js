@@ -8,7 +8,15 @@ const ui = {
   hoverTableId: null,    // the table the mouse is over (or just left)
   cardGuestId: null,     // guest whose details card is open
   cardSource: "floor",   // where the card opened: "floor" or "panel"
+  conflicts: [],         // broken seating preferences, worked out on each redraw
+  marks: { guests: new Set(), tables: new Map() }, // who and which tables they involve
 };
+
+// Phones and touch screens: the table menu docks at the bottom of the
+// screen instead of hanging under the table, where it could run off the edge.
+const compactQuery = matchMedia("(max-width: 860px), (hover: none)");
+const isCompact = () => compactQuery.matches;
+compactQuery.addEventListener("change", () => render());
 
 const roomEl = document.getElementById("room");
 const panelEl = document.getElementById("panel");
@@ -21,6 +29,8 @@ function render() {
   document.body.classList.toggle("read-only", store.readOnly);
   eventNameEl.textContent = p.eventName;
   document.title = p.eventName + " · Seat Planner";
+  ui.conflicts = findConflicts(p);
+  ui.marks = conflictMarks(ui.conflicts);
   renderStats(p);
   roomEl.replaceChildren(...p.tables.map(renderTable));
   listEl.replaceChildren(
@@ -45,6 +55,13 @@ function renderStats(p) {
   note.classList.toggle("some", unseated > 0);
   document.getElementById("meterFill").style.width = (total ? (seated / total) * 100 : 0) + "%";
   renderCapacity(p, total);
+
+  const n = ui.conflicts.length;
+  const conflictsBtn = document.getElementById("conflictsBtn");
+  conflictsBtn.hidden = n === 0;
+  document.getElementById("conflictsText").textContent = `${plural(n, "seating conflict")} · Review`;
+  // Phone tabs: show what needs attention in the list.
+  document.getElementById("listTabCount").textContent = unseated + n || "";
 }
 
 // Venue capacity, with places left (or how many over) for the guest total.
@@ -92,7 +109,7 @@ function updateHistoryButtons() {
   document.getElementById("redo").disabled = !store.canRedo;
 }
 
-// Update names everywhere after a rename, without redrawing.
+// Update names and notes everywhere, without redrawing.
 function syncText() {
   const p = store.plan;
   eventNameEl.textContent = p.eventName;
@@ -102,10 +119,29 @@ function syncText() {
   }
   for (const g of allGuests(p)) {
     document.querySelectorAll(`[data-gname="${g.id}"]`).forEach(n => { n.textContent = g.name; });
-    document.querySelectorAll(`[data-seat="${g.id}"]`).forEach(n => { n.textContent = initials(g.name); });
-    document.querySelectorAll(`[data-guest="${g.id}"]`).forEach(n => { n.title = g.name; });
+    document.querySelectorAll(`[data-seat="${g.id}"]`).forEach(n => {
+      n.textContent = initials(g.name);
+      n.classList.toggle("has-note", !!g.note);
+    });
+    document.querySelectorAll(`.label[data-guest="${g.id}"]`).forEach(n => { n.title = g.note ? g.name + "\n" + g.note : g.name; });
+    document.querySelectorAll(`.row[data-guest="${g.id}"]`).forEach(row => {
+      const old = row.querySelector(".note-mark");
+      const fresh = noteMark(g);
+      if (old && fresh) old.replaceWith(fresh);
+      else if (old) old.remove();
+      else if (fresh) row.querySelector(".gname").after(fresh);
+    });
   }
   updateHistoryButtons();
+}
+
+// The notes icon beside a name in the list, or null if they have no notes.
+function noteMark(guest) {
+  if (!guest.note) return null;
+  const mark = el("span", "note-mark");
+  mark.innerHTML = ICONS.note;
+  mark.title = guest.note;
+  return mark;
 }
 
 // "Guest 7" -> "G7", "Anna Smith" -> "AS"
@@ -128,6 +164,16 @@ function selectTable(tableId) {
   ui.selectedTableId = tableId;
   document.querySelectorAll("[data-table]").forEach(n => n.classList.toggle("selected", n.dataset.table === tableId));
   showMenus();
+  renderTableBar();
+}
+
+// The docked table menu on phones and touch screens.
+function renderTableBar() {
+  const bar = document.getElementById("tableBar");
+  const table = isCompact() && !store.readOnly && ui.selectedTableId && findTable(store.plan, ui.selectedTableId);
+  bar.hidden = !table;
+  document.body.classList.toggle("table-bar-open", !!table);
+  bar.replaceChildren(...(table ? [el("span", "bar-title", table.name), renderMenu(table, true)] : []));
 }
 
 function showMenus() {
@@ -184,14 +230,31 @@ function renderTable(table) {
   const count = el("span", "tcount", countText(table));
   count.classList.toggle("full", guestsOf(table).length === table.seats.length);
   surface.append(tname, count);
+  const conflictCount = ui.marks.tables.get(table.id);
+  if (conflictCount) {
+    const badge = el("span", "conflict-badge");
+    badge.innerHTML = ICONS.alert;
+    badge.append(String(conflictCount));
+    badge.title = plural(conflictCount, "seating conflict") + " at this table";
+    surface.append(badge);
+  }
   wrap.append(surface);
 
   if (editable) {
     // Any press on a table (its top, a seat, a name, its menu) selects it.
     wrap.addEventListener("pointerdown", () => selectTable(table.id));
     hoverMenu(wrap, table.id);
+    // With a mouse, click the name to rename. With a finger, the first tap
+    // just selects the table (so the keyboard doesn't pop up); tap again to rename.
+    let renameOnClick = false;
     tname.title = "Click to rename table";
-    tname.addEventListener("click", e => { e.stopPropagation(); editTableName(tname, table.id); });
+    tname.addEventListener("pointerdown", e => {
+      renameOnClick = e.pointerType === "mouse" || ui.selectedTableId === table.id;
+    });
+    tname.addEventListener("click", e => {
+      e.stopPropagation();
+      if (renameOnClick) editTableName(tname, table.id);
+    });
     const add = labelButton("add-pill", ICONS.plus, "Add guest", e => {
       e.stopPropagation();
       openPicker(add, { tableId: table.id }, "floor");
@@ -208,6 +271,7 @@ function renderTable(table) {
 
     if (!guest) {
       const empty = el("button", "seat open");
+      empty.dataset.index = i;
       empty.innerHTML = ICONS.plus;
       empty.title = "Add a guest here";
       empty.setAttribute("aria-label", "Add a guest here");
@@ -224,11 +288,14 @@ function renderTable(table) {
     seat.dataset.seat = guest.id;
     seat.dataset.guest = guest.id;
     seat.title = guest.name;
+    seat.classList.toggle("conflict", ui.marks.guests.has(guest.id));
+    seat.classList.toggle("has-note", !!guest.note);
     Object.assign(seat.style, at);
 
     const label = el("div", "label");
     label.dataset.guest = guest.id;
-    label.title = guest.name;
+    label.title = guest.note ? guest.name + "\n" + guest.note : guest.name;
+    label.classList.toggle("conflict", ui.marks.guests.has(guest.id));
     Object.assign(label.style, {
       left: cx + p.lx + "px",
       top: cy + p.ly + "px",
@@ -249,27 +316,28 @@ function renderTable(table) {
     wrap.append(seat, label);
   });
 
-  if (editable) wrap.append(renderMenu(table));
+  if (editable && !isCompact()) wrap.append(renderMenu(table));
   return wrap;
 }
 
-// Options under a table.
-function renderMenu(table) {
-  const menu = el("div", "table-menu");
+// Options for a table: under it, or docked at the bottom on phones
+// (compact: icons only, to fit).
+function renderMenu(table, compact = false) {
+  const menu = el("div", "table-menu" + (compact ? " compact" : ""));
+  menu.dataset.menuFor = table.id;
   const guestCount = guestsOf(table).length;
+  const button = (icon, label, title, run) => {
+    const b = compact
+      ? iconButton("menu-btn icon", icon, title, run)
+      : labelButton("menu-btn", icon, label, e => { e.stopPropagation(); run(); });
+    b.title = title;
+    return b;
+  };
 
-  const splitGuestsBtn = labelButton("menu-btn", ICONS.splitGuests, "Split table and guests", e => {
-    e.stopPropagation();
-    focusTable(splitTableAndGuests(table.id));
-  });
-  splitGuestsBtn.title = "Make two tables and share the guests between them";
+  const splitGuestsBtn = button(ICONS.splitGuests, "Split table and guests",
+    "Make two tables and share the guests between them", () => focusTable(splitTableAndGuests(table.id)));
   splitGuestsBtn.disabled = guestCount < 2;
-
-  const splitBtn = labelButton("menu-btn", ICONS.split, "Split table", e => {
-    e.stopPropagation();
-    focusTable(splitTable(table.id));
-  });
-  splitBtn.title = "Add an empty table next to this one";
+  const splitBtn = button(ICONS.split, "Split table", "Add an empty table next to this one", () => focusTable(splitTable(table.id)));
 
   menu.append(splitGuestsBtn, splitBtn, el("span", "menu-sep"));
   for (const shape of SHAPES) {
@@ -311,7 +379,7 @@ function seatCountInput(table) {
     const stillTyping = document.activeElement === input; // arrow keys, not clicking away
     const got = setSeats(table.id, wanted);
     if (stillTyping) { // the menu was redrawn: carry on in the new box
-      const fresh = roomEl.querySelector(`.table-wrap[data-table="${table.id}"] .seat-count input`);
+      const fresh = document.querySelector(`[data-menu-for="${table.id}"] .seat-count input`);
       if (fresh) { fresh.focus(); fresh.select(); }
     }
     if (got !== wanted) {
@@ -387,20 +455,29 @@ function renderRows(guests, tableId, emptyText) {
   for (const g of guests) {
     const row = el("li", "row");
     row.dataset.guest = g.id;
+    row.classList.toggle("conflict", ui.marks.guests.has(g.id));
     const name = el("span", "gname", g.name);
     name.dataset.gname = g.id;
+    const marks = [noteMark(g)].filter(Boolean);
+    if (ui.marks.guests.has(g.id)) {
+      const warn = el("span", "warn-mark");
+      warn.innerHTML = ICONS.alert;
+      warn.title = "A seating preference isn't met";
+      marks.push(warn);
+    }
 
     if (editable) {
       const handle = el("span", "handle", "⋮⋮");
       handle.title = "Drag to move";
-      row.append(handle, name, iconButton("x", "×", "Remove guest", () => removeGuest(g.id)));
+      handle.setAttribute("aria-hidden", "true");
+      row.append(handle, name, ...marks, iconButton("x", "×", "Remove guest", () => removeGuest(g.id)));
       row.tabIndex = 0;
       row.addEventListener("click", () => openCard(g.id, "panel"));
       row.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === row) openCard(g.id, "panel"); });
       draggable(row, g.id);
       listDropTarget(row, tableId, g.id);
     } else {
-      row.append(name);
+      row.append(name, ...marks);
     }
     rows.append(row);
   }

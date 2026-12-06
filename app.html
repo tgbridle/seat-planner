@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Only run code and styles from this site, the spreadsheet library and
-       Google Fonts. A safety net in case a shared plan contains anything nasty. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+       Google Fonts, and only send data to Google Forms (for feedback).
+       A safety net in case a shared plan contains anything nasty. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Seat Planner</title>
   <link rel="icon" href="data:,">
   <meta name="description" content="Plan your wedding seating: arrange guests around tables with ease.">
@@ -34,6 +35,9 @@
           <button class="icon-btn small event-switch" id="eventSwitch" aria-expanded="false" aria-haspopup="true" title="Your events" aria-label="Your events">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </button>
+          <button class="icon-btn small" id="newEvent" title="New event" aria-label="New event">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
           <span class="save-status" id="saveStatus" role="status"></span>
         </div>
         <div class="popover centered" id="eventMenu" hidden></div>
@@ -47,6 +51,10 @@
       <button class="icon-btn" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>
       </button>
+      <button class="btn" id="feedbackBtn" title="Tell us what you think" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+        <span class="btn-text">Feedback</span>
+      </button>
       <button class="btn" id="shareBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
         Share
@@ -58,9 +66,17 @@
     </div>
   </header>
 
+  <!-- Phones: one view at a time, so each gets the whole screen -->
+  <nav class="view-switch" aria-label="View">
+    <button id="floorTab" aria-pressed="true">Floor plan</button>
+    <button id="listTab" aria-pressed="false">Guest list <span class="tab-count" id="listTabCount"></span></button>
+  </nav>
+
   <div class="layout">
     <main class="stage">
       <div id="floor" class="floor"><div id="room" class="room"></div></div>
+      <!-- Phones and touch screens: the selected table's options, docked -->
+      <div class="table-bar" id="tableBar" hidden></div>
 
       <div class="floating add-table edit-only">
         <button class="add-table-main" id="addTable" title="Add a table like the last one">
@@ -105,6 +121,10 @@
           <strong id="seated"></strong> seated <span id="unseatedNote" class="unseated-note"></span>
         </div>
         <div class="meter" aria-hidden="true"><span id="meterFill" class="meter-fill"></span></div>
+        <button class="conflicts-btn" id="conflictsBtn" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <span id="conflictsText"></span>
+        </button>
         <div class="stats-actions edit-only">
           <button class="btn small" id="importBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -122,11 +142,14 @@
 <dialog id="dialog" class="dialog"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <input type="file" id="importFile" accept=".xlsx,.xls,.csv,.ods,.numbers" hidden>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
 <!-- Plain scripts, loaded in order: each file uses what the ones above it define. -->
 <script src="js/util.js"></script>
 <script src="js/model.js"></script>
 <script src="js/geometry.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/sample.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/store.js"></script>
 <script src="js/viewport.js"></script>
@@ -136,6 +159,8 @@
 <script src="js/events-ui.js"></script>
 <script src="js/import.js"></script>
 <script src="js/share.js"></script>
+<script src="js/dialogs.js"></script>
+<script src="js/feedback.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
