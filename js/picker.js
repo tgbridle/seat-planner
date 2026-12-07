@@ -20,6 +20,8 @@ let pickerKeep = null; // adds the typed name as a new guest, if there is one
 //   onPick       (guest) => void
 function openSearch(anchor, { title, placeholder, newGuest, candidates, heading, onPick }) {
   if (store.readOnly) return;
+  if (!pickerEl.hidden) closePicker(true);
+  closeTableMenus(); // one thing open at a time
   pickerAnchor = anchor;
 
   const head = el("div", "card-head");

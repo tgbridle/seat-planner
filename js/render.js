@@ -151,11 +151,18 @@ function countText(table) {
 }
 
 // ================= Selection and table menus =================
-// The selected table always shows its menu. The table under the mouse
-// shows it too, and keeps it for 5 seconds after the mouse leaves, unless
-// the mouse moves onto another table or you click somewhere else.
+// One thing open at a time, like other planning and drawing apps:
+// - Pressing a table itself (its top, name or menu) selects it and shows
+//   its menu: under the table, or docked at the bottom on phones.
+// - Pressing a guest, an empty seat or "Add guest" doesn't; opening a guest
+//   card or the Add guest box closes the table's menu.
+// - Pressing anywhere else, or Escape, deselects it. (Dragging the floor
+//   to look around doesn't.)
+// - With a mouse, pointing at a table top shows its menu too, and moving
+//   the mouse away hides it (and deselects the table) after a moment,
+//   unless you're typing in the menu.
 
-const MENU_LINGER = 5000;
+const MENU_LINGER = 400; // ms after the mouse leaves
 let hoverTimer = null;
 
 function selectTable(tableId) {
@@ -185,17 +192,48 @@ function setHoverTable(tableId) {
   showMenus();
 }
 
+// Closes the table's menu, e.g. when a guest's card opens.
+function closeTableMenus() {
+  clearTimeout(hoverTimer);
+  if (ui.selectedTableId) selectTable(null);
+  if (ui.hoverTableId) setHoverTable(null);
+}
+
+// Parts of a table that are about its guests, not the table itself.
+const GUEST_PARTS = ".seat, .label, .add-pill, .conflict-badge";
+
 function hoverMenu(wrap, tableId) {
-  wrap.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") setHoverTable(tableId); });
-  wrap.addEventListener("pointerleave", e => {
-    if (e.pointerType !== "mouse" || ui.hoverTableId !== tableId) return;
+  // The table top or its menu: show the menu. A guest or seat: don't.
+  wrap.addEventListener("pointerover", e => {
+    if (e.pointerType !== "mouse" || document.querySelector(".drag-ghost")) return;
     clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => setHoverTable(null), MENU_LINGER);
+    const onGuest = e.target.closest(GUEST_PARTS);
+    if (!onGuest) setHoverTable(tableId);
+    else if (ui.hoverTableId === tableId && ui.selectedTableId !== tableId) setHoverTable(null);
+  });
+  wrap.addEventListener("pointerleave", e => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+      if (ui.hoverTableId === tableId) setHoverTable(null);
+      // Moving away deselects too, unless you're typing in its menu.
+      const typing = document.activeElement.matches(".table-menu input") && wrap.contains(document.activeElement);
+      if (ui.selectedTableId === tableId && !typing && !isDialogOpen()) selectTable(null);
+    }, MENU_LINGER);
   });
 }
 
+// Pressing anywhere else deselects the table. Empty floor is left to the
+// floor itself: a tap there deselects, but dragging to look around doesn't.
 document.addEventListener("pointerdown", e => {
-  if (ui.hoverTableId && !e.target.closest(`.table-wrap[data-table="${ui.hoverTableId}"]`)) setHoverTable(null);
+  const t = e.target;
+  if (ui.hoverTableId && !t.closest(`.table-wrap[data-table="${ui.hoverTableId}"]`)) setHoverTable(null);
+  const id = ui.selectedTableId;
+  if (!id || isDialogOpen()) return;
+  const onTable = t.closest(`.table-wrap[data-table="${id}"]`) && !t.closest(GUEST_PARTS);
+  const onItsList = t.closest(`.group[data-table="${id}"]`) && !t.closest(".row, .add-guest-row");
+  const onFloor = t.closest("#floor") && !t.closest(".table-wrap");
+  if (!onTable && !onItsList && !onFloor && !t.closest("#tableBar, .toast, .popover")) selectTable(null);
 });
 
 // Selects a table and brings it into view, on the floor and in the list.
@@ -242,8 +280,9 @@ function renderTable(table) {
   wrap.append(surface);
 
   if (editable) {
-    // Any press on a table (its top, a seat, a name, its menu) selects it.
-    wrap.addEventListener("pointerdown", () => selectTable(table.id));
+    // Pressing the table itself (its top, name or menu) selects it; pressing
+    // one of its guests or seats doesn't (see "Selection and table menus").
+    wrap.addEventListener("pointerdown", e => { if (!e.target.closest(GUEST_PARTS)) selectTable(table.id); });
     hoverMenu(wrap, table.id);
     // With a mouse, click the name to rename. With a finger, the first tap
     // just selects the table (so the keyboard doesn't pop up); tap again to rename.
@@ -416,7 +455,10 @@ function renderGroup(table) {
     tableListDrag(handle, group, table.id);
     // On phones, selecting a table brings up its options in place of the
     // list, so a tap in the list mustn't do that.
-    group.addEventListener("pointerdown", () => { if (!views.active) selectTable(table.id); });
+    // Pressing a guest in it opens their card instead.
+    group.addEventListener("pointerdown", e => {
+      if (!views.active && !e.target.closest(".row, .add-guest-row")) selectTable(table.id);
+    });
     dropTarget(group, { tableId: table.id });
     tname.title = "Click to rename table";
     tname.addEventListener("click", () => editTableName(tname, table.id));

@@ -417,6 +417,7 @@ function openCard(guestId, source) {
   if (ui.cardGuestId && ui.cardGuestId !== guestId) saveCardEdits();
   ui.cardGuestId = guestId;
   ui.cardSource = source;
+  closeTableMenus(); // one thing open at a time
   drawCard();
   // Ready to type with a keyboard; on touch screens, don't pop up the
   // on-screen keyboard just for opening the card.
