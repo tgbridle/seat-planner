@@ -32,6 +32,10 @@ Tom's go-ahead before building.
 5. **Commit and push straight to `main`** (Tom's standing instruction: no branch or PR for these).
    Clear commit message describing the user-facing change. Pages redeploys in a minute or two;
    give the live link https://tgbridle.github.io/seat-planner/app.html.
+   Commit as Tom, so the work counts on his GitHub activity graph: before the first commit of a
+   session run `git config user.name tgbridle` and `git config user.email tgbridle@outlook.com`
+   (in this repo only), and keep Claude as co-author with a `Co-Authored-By:` line.
+   Check with `git log -1 --format='%an <%ae>'` that the author is tgbridle.
 6. **Log it in Notion** at the top of the Build Notes page
    (https://app.notion.com/p/42efc3e84e27816db6e7f072ba605465), newest first, under the intro and
    template, using its template:
