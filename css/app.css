@@ -1010,6 +1010,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   display: flex;
   align-items: center;
   gap: 14px;
+  width: max-content; /* not squeezed into half the screen by left: 50% */
   max-width: calc(100vw - 32px);
   padding: 10px 12px 10px 18px;
   border-radius: 999px;
@@ -1019,7 +1020,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   animation: pop-in 0.15s ease-out;
 }
 .toast { pointer-events: none; } /* taps go through to whatever's underneath... */
-.toast button { pointer-events: auto; padding: 4px 12px; border-radius: 999px; color: var(--accent); font-weight: 600; } /* ...except its button */
+.toast button { pointer-events: auto; flex: none; white-space: nowrap; padding: 4px 12px; border-radius: 999px; color: var(--accent); font-weight: 600; } /* ...except its button */
 .table-bar-open .toast { bottom: 150px; } /* above the docked table menu */
 .toast button:hover { background: rgba(255, 255, 255, 0.12); }
 
@@ -1355,7 +1356,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 
   /* One at a time, each with the whole screen */
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .panel { border-left: none; }
+  .panel { border-left: none; padding-bottom: 80px; } /* the last rows can scroll clear of a message */
   .stats { position: static; } /* scrolls away, so the list gets the room */
   body:not([data-view="list"]) .panel { display: none; }
   body[data-view="list"] .stage { display: none; }
@@ -1412,6 +1413,10 @@ button.conflict-badge:hover { filter: brightness(1.1); transform: scale(1.08); }
 .auto-seat:hover { opacity: 0.88; }
 .auto-seat svg { width: 16px; height: 16px; }
 .unseated-title { white-space: nowrap; }
+
+/* A table just added from the guest list (phones): a brief glow */
+@keyframes just-added { from { background: var(--accent-soft); } }
+.group.just-added { animation: just-added 1.6s ease-out; }
 
 .group-foot { display: flex; align-items: center; justify-content: space-between; }
 .clear-table { opacity: 0; color: var(--muted); }

@@ -549,6 +549,24 @@ function addGuestRow(tableId) {
   return add;
 }
 
+// Adds a table where you were last looking on the plan. On phones, from the
+// Guest list tab, you stay on the list (see revealInList).
 function renderAddTableRow() {
-  return labelButton("add-table-row", ICONS.plus, "Add table", () => focusTable(addTable(null, viewport.visibleCentre())));
+  return labelButton("add-table-row", ICONS.plus, "Add table", () => {
+    const id = addTable(null, viewport.visibleCentre());
+    if (views.list) revealInList(id);
+    else focusTable(id);
+  });
+}
+
+// Phones, on the Guest list tab: scroll to the new table in the list and
+// flash it, with a shortcut to see it on the plan.
+function revealInList(tableId) {
+  const table = findTable(store.plan, tableId);
+  const group = listEl.querySelector(`.group[data-table="${tableId}"]`);
+  if (!table || !group) return;
+  group.scrollIntoView({ behavior: "smooth", block: "center" });
+  group.classList.add("just-added");
+  setTimeout(() => group.classList.remove("just-added"), 1600);
+  toast(`${table.name} added`, { label: "View on plan", run: () => focusTable(tableId) });
 }

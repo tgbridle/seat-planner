@@ -32,7 +32,13 @@ const viewport = (() => {
 
   const hidden = () => floor.clientWidth === 0; // e.g. the guest list tab on a phone
 
-  const size = () => ({ w: floor.clientWidth, h: floor.clientHeight });
+  // While the floor is hidden (the Guest list tab on a phone), its last size,
+  // so a table added from the list goes where you were last looking.
+  let lastSize = { w: 0, h: 0 };
+  const size = () => {
+    if (!hidden()) lastSize = { w: floor.clientWidth, h: floor.clientHeight };
+    return lastSize;
+  };
 
   // The zoom that fits these bounds on screen.
   function fitZoom(b) {
