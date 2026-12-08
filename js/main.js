@@ -102,4 +102,12 @@ async function start() {
 // Pasting a different share link into the address bar.
 window.addEventListener("hashchange", () => location.reload());
 
-start();
+// Fades out the loading screen once the plan is drawn and the fonts are in
+// (or after a second, rather than keep anyone waiting on a slow font).
+function showApp() {
+  const fonts = document.fonts ? document.fonts.ready : Promise.resolve();
+  Promise.race([fonts, new Promise(done => setTimeout(done, 1000))])
+    .then(() => requestAnimationFrame(() => document.body.classList.add("ready")));
+}
+
+start().finally(showApp);

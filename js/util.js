@@ -7,6 +7,13 @@
 // with textContent, never innerHTML. innerHTML is only used for the fixed
 // icons below.
 
+// Loading screen: show the name once its font has arrived, so it doesn't
+// visibly switch fonts (the CSS shows it anyway after a moment).
+if (document.fonts) {
+  document.fonts.load('600 2rem "Cormorant Garamond"')
+    .then(() => document.body.classList.add("fonts-in"), () => {});
+}
+
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, "0")).join("");
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));

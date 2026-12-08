@@ -16,6 +16,13 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<!-- Shown until the app is ready (main.js fades it out), so a half-built
+     screen never shows while things load on a slow connection. -->
+<div class="splash" id="splash" role="status" aria-live="polite">
+  <div class="splash-mark serif">Seat Planner</div>
+  <div class="splash-bar" aria-hidden="true"><span></span></div>
+  <span class="visually-hidden">Loading your seating plan</span>
+</div>
 <div class="app">
   <!-- Shown instead of the editing controls when opened from a share link -->
   <div class="view-banner" id="viewBanner" hidden>
@@ -146,27 +153,28 @@
 <dialog id="dialog" class="dialog"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <input type="file" id="importFile" accept=".xlsx,.xls,.csv,.ods,.numbers" hidden>
+<div class="scrim" aria-hidden="true"></div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
 <!-- Plain scripts, loaded in order: each file uses what the ones above it define. -->
-<script src="js/util.js"></script>
-<script src="js/model.js"></script>
-<script src="js/geometry.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/sample.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/store.js"></script>
-<script src="js/viewport.js"></script>
-<script src="js/render.js"></script>
-<script src="js/interactions.js"></script>
-<script src="js/picker.js"></script>
-<script src="js/add-tables.js"></script>
-<script src="js/views.js"></script>
-<script src="js/events-ui.js"></script>
-<script src="js/import.js"></script>
-<script src="js/share.js"></script>
-<script src="js/dialogs.js"></script>
-<script src="js/feedback.js"></script>
-<script src="js/main.js"></script>
+<script src="js/util.js" defer></script>
+<script src="js/model.js" defer></script>
+<script src="js/geometry.js" defer></script>
+<script src="js/rules.js" defer></script>
+<script src="js/sample.js" defer></script>
+<script src="js/storage.js" defer></script>
+<script src="js/store.js" defer></script>
+<script src="js/viewport.js" defer></script>
+<script src="js/render.js" defer></script>
+<script src="js/interactions.js" defer></script>
+<script src="js/picker.js" defer></script>
+<script src="js/add-tables.js" defer></script>
+<script src="js/views.js" defer></script>
+<script src="js/events-ui.js" defer></script>
+<script src="js/import.js" defer></script>
+<script src="js/share.js" defer></script>
+<script src="js/dialogs.js" defer></script>
+<script src="js/feedback.js" defer></script>
+<script src="js/main.js" defer></script>
 </body>
 </html>

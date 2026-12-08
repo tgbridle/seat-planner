@@ -82,7 +82,7 @@ function openSearch(anchor, { title, placeholder, newGuest, candidates, heading,
     setActive(newGuest && query && matches.length ? 1 : 0);
   };
 
-  input.addEventListener("input", fill);
+  input.addEventListener("input", () => { fill(); placePicker(); }); // its height changes
   input.addEventListener("keydown", e => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
@@ -101,8 +101,9 @@ function openSearch(anchor, { title, placeholder, newGuest, candidates, heading,
 
   pickerEl.replaceChildren(head, input, list);
   pickerEl.hidden = false;
+  document.body.classList.add("picking");
   fill();
-  placeNear(pickerEl, anchor);
+  placePicker();
   input.focus({ preventScroll: true });
 }
 
@@ -131,6 +132,7 @@ function closePicker(keep = false) {
   if (pickerEl.hidden) return;
   const save = keep && pickerKeep;
   pickerEl.hidden = true;
+  document.body.classList.remove("picking");
   pickerEl.replaceChildren();
   pickerAnchor = null;
   pickerKeep = null;
@@ -169,8 +171,18 @@ function highlighted(name, query) {
 // Follows its button when the floor pans or zooms; closes if the button's gone.
 function positionPicker() {
   if (pickerEl.hidden) return;
-  if (pickerAnchor && pickerAnchor.isConnected) placeNear(pickerEl, pickerAnchor);
+  if (pickerAnchor && pickerAnchor.isConnected) placePicker();
   else closePicker();
+}
+
+// Phones: a panel across the screen, just above the keyboard, over a dimmed
+// page (like a messaging app's reply box). Bigger screens: by its button.
+function placePicker() {
+  if (phoneLayout.matches) dockAboveKeyboard(pickerEl);
+  else {
+    pickerEl.style.width = pickerEl.style.height = "";
+    placeNear(pickerEl, pickerAnchor);
+  }
 }
 
 // Pressing anywhere else closes it, keeping a new name that was typed.

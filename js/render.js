@@ -15,6 +15,7 @@ const ui = {
 // Phones and touch screens: the table menu docks at the bottom of the
 // screen instead of hanging under the table, where it could run off the edge.
 const compactQuery = matchMedia("(max-width: 860px), (hover: none)");
+const phoneLayout = matchMedia("(max-width: 860px)"); // tabs, docked boxes
 const isCompact = () => compactQuery.matches;
 compactQuery.addEventListener("change", () => render());
 

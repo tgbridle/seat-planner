@@ -22,7 +22,8 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - Set the venue capacity and see how many places are left.
 - Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
 - Explore a sample wedding, share a view-only link, and send feedback.
-- On phones, "Table plan" and "Guest list" tabs switch between the floor plan and the guest list, each using the whole screen. Adding a table from the guest list keeps you on the list.
+- On phones, "Table plan" and "Guest list" tabs switch between the floor plan and the guest list, each using the whole screen. Adding a table from the guest list keeps you on the list. Adding a guest opens a panel just above the keyboard, over a dimmed screen.
+- A short loading screen shows while the app starts, so a half-built page never appears.
 
 ## Current limits
 

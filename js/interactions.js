@@ -418,6 +418,7 @@ function openCard(guestId, source) {
   ui.cardGuestId = guestId;
   ui.cardSource = source;
   closeTableMenus(); // one thing open at a time
+  document.body.classList.add("card-open");
   drawCard();
   // Ready to type with a keyboard; on touch screens, don't pop up the
   // on-screen keyboard just for opening the card.
@@ -533,6 +534,7 @@ function closeCard(keepTyping = true) {
   if (!ui.cardGuestId) return;
   if (keepTyping) saveCardEdits();
   ui.cardGuestId = null;
+  document.body.classList.remove("card-open");
   cardEl.hidden = true;
   cardEl.replaceChildren();
   highlightGuest();
@@ -569,6 +571,20 @@ function placeNear(panel, anchor) {
   const left = clamp(r.left + r.width / 2 - w / 2, 8, document.documentElement.clientWidth - w - 8);
   panel.style.left = left + window.scrollX + "px";
   panel.style.top = top + window.scrollY + "px";
+}
+
+// Phones: centred across the screen, resting on the keyboard (or the bottom
+// of the screen before it opens). Its bottom edge stays put, so it grows
+// upwards as results appear and the search box (at the bottom) never moves.
+function dockAboveKeyboard(panel) {
+  const { top, height } = visibleArea();
+  const screenW = document.documentElement.clientWidth;
+  const w = Math.min(screenW - 16, 440);
+  Object.assign(panel.style, { width: w + "px", height: "", maxHeight: Math.min(height - 16, 420) + "px" });
+  Object.assign(panel.style, {
+    left: (screenW - w) / 2 + window.scrollX + "px",
+    top: top + height - panel.offsetHeight - 8 + window.scrollY + "px",
+  });
 }
 
 // The part of the window not hidden by a phone's on-screen keyboard.
