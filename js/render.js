@@ -118,7 +118,10 @@ function syncText() {
     document.querySelectorAll(`[data-tname="${table.id}"]`).forEach(n => { n.textContent = table.name; });
   }
   for (const g of allGuests(p)) {
-    document.querySelectorAll(`[data-gname="${g.id}"]`).forEach(n => { n.textContent = g.name; });
+    document.querySelectorAll(`[data-gname="${g.id}"]`).forEach(n => {
+      if (n.classList.contains("gtext")) fillPlanName(n, g.name);
+      else n.textContent = g.name;
+    });
     document.querySelectorAll(`[data-seat="${g.id}"]`).forEach(n => {
       n.textContent = initials(g.name);
       n.classList.toggle("has-note", !!g.note);
@@ -145,6 +148,20 @@ function noteMark(guest) {
 
 // "Guest 7" -> "G7", "Anna Smith" -> "AS"
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+
+// A name on the plan, in two parts: everything up to the surname, and the
+// surname (with any "van der", "de la" before it). They share one line when
+// they fit, and otherwise the surname goes underneath. Each part ends in "…"
+// if it's still too long, so the surname always shows.
+function fillPlanName(node, name) {
+  const words = name.trim().split(/\s+/);
+  let cut = words.length - 1;
+  while (cut > 1 && /^\p{Ll}/u.test(words[cut - 1])) cut--;
+  const parts = cut > 0 ? [words.slice(0, cut).join(" "), words.slice(cut).join(" ")] : [name];
+  // The space between keeps the text "First Last" for screen readers and
+  // copying; as a flex gap it takes no room.
+  node.replaceChildren(...parts.flatMap((part, i) => i ? [" ", el("span", "", part)] : [el("span", "", part)]));
+}
 
 function countText(table) {
   const n = guestsOf(table).length, c = table.seats.length;
@@ -342,7 +359,8 @@ function renderTable(table) {
       top: cy + p.ly + "px",
       transform: `translate(${-50 + 50 * p.nx}%, ${-50 + 50 * p.ny}%)`,
     });
-    const text = el("span", "gtext", guest.name);
+    const text = el("span", "gtext");
+    fillPlanName(text, guest.name);
     text.dataset.gname = guest.id;
     label.append(text);
 
