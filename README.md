@@ -12,7 +12,7 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 
 ## What it does
 
-- Lay out tables on a floor plan: add several at once, drag them around, change shape and number of seats (type a number, or press + and -), duplicate them.
+- Lay out tables on a floor plan: add several at once, drag them around, change shape and number of seats (type a number, or press + and -), duplicate and remove them. Removing a table with guests on it asks first, and its guests move to the unseated guest list.
 - Zoom and pan the floor: pinch on a trackpad or touch screen, Ctrl + mouse wheel, or drag empty floor.
 - Add guests, drag them between tables or onto the unseated guest list, and reorder guests and tables in the list. Works with a mouse or a finger.
 - Names on the floor plan show in full where they fit. A longer name puts the surname on a second line, and only a very long name or surname (over about 12 letters) is shortened with "…".

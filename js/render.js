@@ -379,6 +379,21 @@ function renderTable(table) {
   return wrap;
 }
 
+// An empty table goes straight away; one with guests asks first.
+async function confirmRemoveTable(table) {
+  const n = guestsOf(table).length;
+  if (n) {
+    const ok = await confirmDialog({
+      title: "Remove this table?",
+      message: `"${table.name}" has ${plural(n, "guest")}. ${n === 1 ? "They'll" : "They'll all"} move to the ${UNSEATED_LABEL}, ready to seat somewhere else.`,
+      confirmText: "Remove table",
+      danger: true,
+    });
+    if (!ok || !findTable(store.plan, table.id)) return;
+  }
+  removeTable(table.id);
+}
+
 // Options for a table: under it, or docked at the bottom on phones.
 // Three groups (shape, seats, actions) that never split apart, so on a
 // narrow screen the − always stays beside the number box.
@@ -404,7 +419,7 @@ function renderMenu(table, compact = false) {
 
   const copy = iconButton("menu-btn icon", ICONS.copy, "Duplicate table (same shape and seats)", () => focusTable(duplicateTable(table.id)));
   const del = iconButton("menu-btn icon danger", ICONS.trash,
-    guestCount ? "Remove table (its guests move to the unseated guest list)" : "Remove table", () => removeTable(table.id));
+    guestCount ? "Remove table (its guests move to the unseated guest list)" : "Remove table", () => confirmRemoveTable(table));
   if (store.plan.tables.length === 1) {
     del.disabled = true;
     del.title = "You need at least one table";
