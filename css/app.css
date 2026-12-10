@@ -1074,6 +1074,10 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   font-size: 0.8rem;
 }
 .chip.more { background: none; color: var(--muted); }
+/* Groups found in an import: "Family 12" */
+.group-chip { font-weight: 500; }
+.chip-count { margin-left: 6px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip.more .chip-count { color: inherit; }
 .found { color: var(--ink) !important; }
 .found strong { font-weight: 600; }
 

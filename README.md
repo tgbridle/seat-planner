@@ -19,7 +19,8 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - The unseated guest list shows how many are still to seat out of everyone (e.g. "4 of 36").
 - Give guests notes (like "vegetarian") and seating preferences: same table as, different table from, next to, not next to.
 - Broken preferences are flagged on the floor and in the list, with one-click fixes.
-- Add a guest list by pasting names (or rows from a spreadsheet), or from an Excel, CSV or Numbers file. It finds name, table, party, RSVP and notes columns, and can seat everyone automatically.
+- Add a guest list by pasting names (or rows from a spreadsheet), or from an Excel, CSV or Numbers file. It finds name, group, table, party, RSVP and notes columns, and can seat everyone automatically.
+- Guests can come in groups (like "Family" or "Uni mates") with no fixed template: a two-column spreadsheet of names and groups (headings optional, either column first), or a pasted list with a heading above each group, "Sarah Jones - Uni", "Sarah Jones (Uni)" or "Uni: Sarah, Tom". Each group can then get its own table, named after it, with big groups shared across tables.
 - Set the venue capacity and see how many places are left.
 - Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
 - Explore a sample wedding, share a view-only link, and send feedback.

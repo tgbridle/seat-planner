@@ -4,13 +4,20 @@
 // It looks for the columns it understands by their headings:
 //   Name / Guest / Full name     or   First name + Last name
 //   Table                        (optional) which table they sit at
-//   Party / Group / Household    (optional) people to keep together
+//   Group / Category / Circle    (optional) who they are: "Family", "Uni mates"
+//   Party / Household            (optional) people to keep together
 //   RSVP / Attending / Status    (optional) to leave out people who declined
 //   Notes / Dietary / Comments   (optional) kept as the guest's notes
-// With no headings, it uses the column that looks most like names.
+// With no headings, the column with the most different values is the
+// names, and a column with a few values repeated many times is the groups.
 //
-// Then it asks where to seat everyone: at the tables from the Table
-// column, filling tables automatically, or under "Guest list (unseated)".
+// A pasted list (not from a spreadsheet) can have groups too: a heading line
+// ("Family", "Uni friends:", "# Work"), or a label after a name
+// ("Sarah Jones - Uni", "Sarah Jones (Uni)"), or "Uni: Sarah, Tom, Priya".
+//
+// Then it asks where to seat everyone: at the tables from the Table column,
+// each group at its own table(s), filling tables automatically, or under
+// "Guest list (unseated)".
 
 const SHEET_LIBRARY = {
   // SheetJS, loaded only when someone imports. The integrity hash makes the
@@ -52,7 +59,7 @@ const HEADINGS = {
   last: /^(last|sur|family) ?names?$|^surname$|^last$/,
   name: /^(full |guest |guests |attendee |invitee )?names?$|^guests?$|^name of guest$|^attendees?$|^invitees?$/,
   table: /^table( ?(name|no|number|#|assignment))?$|^seating$/,
-  group: /^(party|group|household|family|invite|invitation)( ?(name|id|no|number))?$/,
+  group: /^(party|household|family|invite|invitation|group|groups|guest group|category|categories|circle|side|relationship|connection|how (we|i|they) know them)( ?(name|id|no|number))?$/,
   rsvp: /^rsvp( ?status)?$|^attending$|^response$|^status$/,
   note: /^notes?$|^comments?$|^diet(ary)?( (requirements?|needs|notes))?$|^allerg(y|ies)$|^special requirements?$/,
 };
@@ -62,7 +69,7 @@ const DECLINED = /^(no|n|declined?|not attending|regrets?|can'?t come|cannot att
 
 const headingKey = text => text.toLowerCase().replace(/[^a-z0-9# ]/g, "").replace(/\s+/g, " ").trim();
 
-// Which column holds what, from a heading row.
+// Which column holds what, from a heading row. May find no names column.
 function matchHeadings(row) {
   const columns = {};
   row.forEach((cell, i) => {
@@ -71,29 +78,63 @@ function matchHeadings(row) {
       if (columns[field] == null && pattern.test(key)) { columns[field] = i; break; }
     }
   });
-  const hasNames = columns.name != null || columns.first != null;
-  return hasNames ? columns : null;
+  return columns;
 }
+const hasNames = columns => columns.name != null || columns.first != null;
 
-// With no headings: the column with the most text that isn't just numbers.
-function guessNameColumn(rows) {
-  const scores = [];
-  for (const row of rows.slice(0, 50)) {
-    row.forEach((cell, i) => { if (/[a-z]/i.test(cell)) scores[i] = (scores[i] || 0) + 1; });
+// Party and household columns hold small groups to sit side by side; any
+// other group column ("Group", "Category"...) holds circles of friends.
+const HOUSEHOLD = /^(party|household|family|invite|invitation)/;
+
+const columnLetter = i => (i < 26 ? String.fromCharCode(65 + i) : "#" + (i + 1));
+const YES_NO = /^(yes|y|no|n|maybe|tbc|tbd|declined?|accepted|attending|not attending|invited|pending)$/i;
+
+// With no headings (or none for names): the names are the text column with
+// the most different values, and a group column is another text column
+// where a few values repeat (Family, Family, Uni...).
+function guessColumns(rows, skip) {
+  const stats = [];
+  for (const row of rows.slice(0, 200)) {
+    row.forEach((cell, i) => {
+      if (skip.has(i) || !/\p{L}/u.test(cell)) return;
+      const s = (stats[i] ??= { i, filled: 0, values: new Set(), yesNo: 0 });
+      s.filled++;
+      s.values.add(cell.toLowerCase());
+      if (YES_NO.test(cell)) s.yesNo++;
+    });
   }
-  let best = -1;
-  scores.forEach((score, i) => { if (best === -1 || score > scores[best]) best = i; });
-  return best;
+  const text = stats.filter(Boolean);
+  if (!text.length) return { name: -1 };
+  const most = Math.max(...text.map(s => s.filled));
+  const candidates = text.filter(s => s.filled >= most / 2);
+  const name = candidates.reduce((best, s) => (s.values.size > best.values.size ? s : best));
+  const group = candidates.find(s => s !== name && s.filled >= 4 && s.yesNo < s.filled / 2
+    && s.values.size <= Math.max(1, s.filled * 0.6));
+  return { name: name.i, group: group?.i };
 }
 
-// Returns { guests: [{ name, table, group, declined }], columns: { what: heading } }
+// Returns { guests: [{ name, table, group, groupLabel, declined, note }],
+//           columns: { names, table, group, rsvp, note }, households }
 function analyzeRows(rows) {
   let headerIndex = -1, columns = null;
   for (let i = 0; i < Math.min(rows.length, 10) && !columns; i++) {
-    columns = matchHeadings(rows[i]);
-    if (columns) headerIndex = i;
+    const found = matchHeadings(rows[i]);
+    if (hasNames(found)) { columns = found; headerIndex = i; }
   }
-  if (!columns) columns = { name: guessNameColumn(rows) };
+  // Headings, but none for names ("Who", "Group"): the names are guessed.
+  if (!columns && rows.length) {
+    const found = matchHeadings(rows[0]);
+    if (Object.keys(found).length) {
+      columns = found;
+      headerIndex = 0;
+      columns.name = guessColumns(rows.slice(1), new Set(Object.values(found))).name;
+    }
+  }
+  let guessed = false;
+  if (!columns) {
+    columns = guessColumns(rows, new Set());
+    guessed = true;
+  }
   const header = rows[headerIndex] || [];
   const cell = (row, field) => (columns[field] == null ? "" : row[columns[field]] || "");
 
@@ -104,7 +145,7 @@ function analyzeRows(rows) {
     guests.push({
       name,
       table: cleanText(cell(row, "table"), 80),
-      group: cell(row, "group").toLowerCase(),
+      ...groupOf(cell(row, "group")),
       declined: DECLINED.test(cell(row, "rsvp")),
       note: cleanNote(cell(row, "note")),
     });
@@ -112,13 +153,85 @@ function analyzeRows(rows) {
   }
 
   const described = {};
-  const heading = field => header[columns[field]] || "";
-  if (columns.name != null) described.names = heading("name") || NO_HEADING;
+  const heading = field => (guessed ? "column " + columnLetter(columns[field]) : header[columns[field]] || "");
+  if (guessed) described.names = columns.group == null ? NO_HEADING : heading("name");
+  else if (columns.name != null) described.names = heading("name") || NO_HEADING;
   else described.names = [heading("first"), heading("last")].filter(Boolean).join(" + ");
   for (const field of ["table", "group", "rsvp", "note"]) {
     if (columns[field] != null) described[field] = heading(field);
   }
-  return { guests, columns: described };
+  const households = !guessed && columns.group != null && HOUSEHOLD.test(headingKey(header[columns.group] || ""));
+  return { guests, columns: described, households };
+}
+
+// A group's key (to compare) and label (to show and name tables after).
+function groupOf(text) {
+  let label = cleanText(text, 60);
+  if (!label) return { group: "", groupLabel: "" };
+  if (!/\p{Ll}/u.test(label)) label = label.toLowerCase(); // "FAMILY" -> "Family"
+  return { group: label.toLowerCase(), groupLabel: label[0].toUpperCase() + label.slice(1) };
+}
+
+// ----- Pasted lists with groups -----
+
+// A line that's a group name rather than a guest: "Family", "Uni mates",
+// "Work friends", "Bride's side", "Plus ones".
+const CATEGORY = new RegExp(
+  "^(?:(?:my|our|his|her|their|the|\\p{L}+['\u2019]s?)\\s+)?(?:\\p{L}+\\s+)?"
+  + "(?:family|families|relatives|cousins|friends|mates|pals|uni|university|college|school|work|colleagues"
+  + "|office|team|neighbou?rs|kids|children|side|plus[ -]?ones?|bridal party|wedding party|bridesmaids"
+  + "|groomsmen|ushers|others?|misc|extras?)"
+  + "(?:\\s+(?:friends|mates|side|people|crew|group|lot|guests))?$", "iu");
+const isCategory = text => text.split(" ").length <= 4 && CATEGORY.test(text);
+
+// A plain pasted list (one guest per line), with any groups it shows.
+// Returns the same shape as analyzeRows.
+function parseList(text) {
+  const lines = text.split(/\r?\n/).slice(0, MAX_GUESTS * 2)
+    .map(line => cleanText(line.replace(/^\s*(?:[-*•·]|\d+[.)])\s+/, "")));
+  const hasLowercase = lines.some(line => /\p{Ll}/u.test(line));
+  const entries = [];
+  let heading = "";
+  for (const line of lines) {
+    if (!line) continue;
+    let m;
+    if ((m = line.match(/^#+\s*(.+)$/)) || (m = line.match(/^(.+?)\s*:$/))) { heading = m[1]; continue; }
+    if ((m = line.match(/^([^:]+):\s*(.+)$/))) {
+      // "Uni: Sarah, Tom, Priya", "Uni: Sarah" or "Sarah Jones: Uni"
+      const [left, right] = [cleanText(m[1]), cleanText(m[2])];
+      if (right.includes(",") || isCategory(left)) {
+        for (const name of right.split(",")) entries.push({ name: cleanText(name), heading: left });
+      } else entries.push({ name: left, label: right, heading });
+      continue;
+    }
+    // Capitals in a list that isn't all capitals, or a group word on its own
+    if ((hasLowercase && !/\p{Ll}/u.test(line) && line.split(" ").length <= 4) || isCategory(line)) {
+      heading = line;
+      continue;
+    }
+    if ((m = line.match(/^(.+?)\s+[-–—]\s+(.+)$/)) || (m = line.match(/^(.+?)\s*\(([^)]+)\)$/))) {
+      entries.push({ name: cleanText(m[1]), label: cleanText(m[2]), heading });
+    } else entries.push({ name: line, heading });
+  }
+
+  // A label after a name is a group if two or more people share it, or it
+  // reads like one ("Uni"); otherwise it's a note ("vegetarian").
+  const labelCount = new Map();
+  for (const e of entries) if (e.label) labelCount.set(e.label.toLowerCase(), (labelCount.get(e.label.toLowerCase()) || 0) + 1);
+  const guests = [];
+  for (const e of entries) {
+    if (!e.name) continue;
+    const labelIsGroup = e.label && (labelCount.get(e.label.toLowerCase()) > 1 || isCategory(e.label));
+    guests.push({
+      name: e.name,
+      table: "",
+      ...groupOf(labelIsGroup ? e.label : e.heading),
+      declined: false,
+      note: e.label && !labelIsGroup ? cleanNote(e.label) : "",
+    });
+    if (guests.length >= MAX_GUESTS) break;
+  }
+  return { guests, columns: { names: NO_HEADING }, households: false };
 }
 
 // ================= Seating the imported guests =================
@@ -156,8 +269,9 @@ function seatByTableColumn(p, guests) {
 
 // Fills empty seats in table order, adding tables like the last one as
 // needed. With keepGroups, people in the same party sit together (a party
-// bigger than a table is split across tables).
-function seatAutomatically(p, guests, keepGroups) {
+// bigger than a table is split across tables). Tables in later are only
+// used once the others are full.
+function seatAutomatically(p, guests, keepGroups, later = new Set()) {
   const last = lastTable(p);
   const size = last.seats.length;
   const units = [];
@@ -173,7 +287,8 @@ function seatAutomatically(p, guests, keepGroups) {
   for (const unit of units) {
     for (let i = 0; i < unit.length; i += size) {
       const chunk = unit.slice(i, i + size);
-      let table = p.tables.find(t => freeSeats(t) >= chunk.length);
+      const fits = t => freeSeats(t) >= chunk.length;
+      let table = p.tables.find(t => !later.has(t.id) && fits(t)) || p.tables.find(fits);
       if (!table) {
         table = newTable(p, last.shape, size);
         p.tables.push(table);
@@ -181,6 +296,47 @@ function seatAutomatically(p, guests, keepGroups) {
       for (const g of chunk) seatGuest(table, importedGuest(g));
     }
   }
+}
+
+// Each group at its own table, named after it ("Family"), using tables of the
+// usual size. A group too big for one table is shared evenly across several
+// ("Family 1", "Family 2"). Empty tables that still have their starting
+// name ("Table 1") are used first. Anyone without a group fills empty seats,
+// at the other tables first.
+function seatByGroup(p, guests) {
+  const size = lastTable(p).seats.length;
+  const shape = lastTable(p).shape;
+  const groups = new Map();
+  const ungrouped = [];
+  for (const g of guests) {
+    if (!g.group) { ungrouped.push(g); continue; }
+    if (!groups.has(g.group)) groups.set(g.group, { label: g.groupLabel, members: [] });
+    groups.get(g.group).members.push(g);
+  }
+  const used = new Set();
+  const nameTaken = name => p.tables.some(t => t.name.toLowerCase() === name.toLowerCase());
+  for (const { label, members } of groups.values()) {
+    const count = Math.ceil(members.length / size);
+    for (let k = 0, start = 0; k < count; k++) {
+      const take = Math.ceil((members.length - start) / (count - k));
+      const chunk = members.slice(start, start += take);
+      const name = count === 1 ? label : `${label} ${k + 1}`;
+      let table = p.tables.find(t => !used.has(t.id) && t.name.toLowerCase() === name.toLowerCase() && freeSeats(t) >= chunk.length)
+        || p.tables.find(t => !used.has(t.id) && /^Table \d+$/.test(t.name) && freeSeats(t) === t.seats.length && t.seats.length >= chunk.length);
+      if (table) {
+        if (!nameTaken(name)) table.name = name;
+      } else {
+        table = newTable(p, shape, size);
+        let n = 2, unique = name;
+        while (nameTaken(unique)) unique = `${name} (${n++})`;
+        table.name = unique;
+        p.tables.push(table);
+      }
+      used.add(table.id);
+      for (const g of chunk) seatGuest(table, importedGuest(g));
+    }
+  }
+  seatAutomatically(p, ungrouped, false, used);
 }
 
 // Works out which guests will actually be added, given the choices made.
@@ -200,6 +356,7 @@ function importGuests(guests, options) {
       p.unseated = [];
     }
     if (options.mode === "table") seatByTableColumn(p, prepared.added);
+    else if (options.mode === "group") seatByGroup(p, prepared.added);
     else if (options.mode === "auto") seatAutomatically(p, prepared.added, options.keepGroups);
     else p.unseated.push(...prepared.added.map(g => importedGuest(g)));
   });
@@ -221,13 +378,13 @@ function startImport() {
   const paste = el("textarea", "input paste-box");
   Object.assign(paste, {
     rows: 7,
-    placeholder: "Jane Smith\nJohn Smith\nPriya Patel\n…",
+    placeholder: "Family\nJane Smith\nJohn Smith\n\nUni friends\nPriya Patel\n…",
     spellcheck: false,
   });
   paste.setAttribute("aria-label", "Guest list");
 
   const go = textButton("btn primary", "Continue", () => {
-    const result = analyzeRows(rowsFromText(paste.value));
+    const result = paste.value.includes("\t") ? analyzeRows(rowsFromText(paste.value)) : parseList(paste.value);
     if (!result.guests.length) { toast("No names found. Put one guest on each line."); return; }
     showImportDialog("your list", result);
   });
@@ -245,8 +402,9 @@ function startImport() {
 
   body.append(
     el("h2", "serif", "Add your guest list"),
-    el("p", null, "Paste your guests below, one per line. Rows copied from Excel or Google Sheets work too, "
-      + "including columns like Table, Party, RSVP and Notes."),
+    el("p", null, "Paste your guests below, one per line. To seat groups together, put a heading like "
+      + "\u201cFamily\u201d or \u201cUni friends\u201d above each group. Rows copied from Excel or Google Sheets "
+      + "work too, including columns like Group, Table, RSVP and Notes."),
     paste,
     el("div", "or-divider", "or"),
     fileRow,
@@ -260,15 +418,10 @@ function startImport() {
   else paste.blur();
 }
 
-// Pasted text as rows of cells. Rows copied from a spreadsheet have tabs
-// between the cells; otherwise each line is one name (bullets and
-// numbering like "1." or "-" are dropped).
+// Rows copied from a spreadsheet, as rows of cells (tabs between cells).
 function rowsFromText(text) {
-  const lines = text.split(/\r?\n/).filter(line => line.trim()).slice(0, MAX_GUESTS + 20);
-  const tabbed = lines.some(line => line.includes("\t"));
-  return lines.map(line => (tabbed
-    ? line.split("\t").map(cell => cleanText(cell))
-    : [cleanText(line.replace(/^\s*(?:[-*•·]|\d+[.)])\s+/, ""))]));
+  return text.split(/\r?\n/).filter(line => line.trim()).slice(0, MAX_GUESTS + 20)
+    .map(line => line.split("\t").map(cell => cleanText(cell)));
 }
 
 fileInput.addEventListener("change", async () => {
@@ -316,10 +469,19 @@ function checkbox(text, checked) {
   return { label, input };
 }
 
-function showImportDialog(fileName, { guests, columns }) {
+function showImportDialog(fileName, { guests, columns, households }) {
   const p = store.plan;
   const tableLabels = new Set(guests.map(g => g.table).filter(Boolean));
-  const groups = new Set(guests.map(g => g.group).filter(Boolean));
+  // Each group's label and size, in the order they first appear
+  const groupSizes = new Map();
+  for (const g of guests) {
+    if (!g.group) continue;
+    const entry = groupSizes.get(g.group) || { label: g.groupLabel, count: 0 };
+    entry.count++;
+    groupSizes.set(g.group, entry);
+  }
+  const groups = new Set(groupSizes.keys());
+  const ungrouped = guests.filter(g => !g.group).length;
   const declinedCount = guests.filter(g => g.declined).length;
 
   const body = el("div", "dialog-body");
@@ -327,35 +489,59 @@ function showImportDialog(fileName, { guests, columns }) {
 
   // What we found
   const found = el("p", "found");
-  found.append("Found ", el("strong", null, plural(guests.length, "guest")), " in " + fileName + ".");
+  found.append("Found ", el("strong", null, plural(guests.length, "guest")), " in " + fileName);
+  if (groups.size) found.append(", in ", el("strong", null, plural(groups.size, "group")));
+  found.append(".");
   const preview = el("div", "preview");
   for (const g of guests.slice(0, 12)) preview.append(el("span", "chip", g.name));
   if (guests.length > 12) preview.append(el("span", "chip more", `and ${guests.length - 12} more`));
   const usedColumns = [`Names from "${columns.names}"`];
   if (columns.table) usedColumns.push(`tables from "${columns.table}"`);
-  if (columns.group) usedColumns.push(`parties from "${columns.group}"`);
+  if (columns.group) usedColumns.push(`groups from "${columns.group}"`);
   if (columns.rsvp) usedColumns.push(`RSVPs from "${columns.rsvp}"`);
   if (columns.note) usedColumns.push(`notes from "${columns.note}"`);
   body.append(found);
   // A plain list of names needs no explanation of where they came from.
   if (usedColumns.length > 1 || columns.names !== NO_HEADING) body.append(el("p", "hint", usedColumns.join(", ") + "."));
-  body.append(preview);
+  if (groups.size) {
+    // "Family 12 · Uni mates 8 · No group 3"
+    const groupList = el("div", "preview group-preview");
+    for (const { label, count } of groupSizes.values()) {
+      const chip = el("span", "chip group-chip", label);
+      chip.append(el("span", "chip-count", String(count)));
+      groupList.append(chip);
+    }
+    if (ungrouped) {
+      const chip = el("span", "chip more", "No group");
+      chip.append(el("span", "chip-count", String(ungrouped)));
+      groupList.append(chip);
+    }
+    body.append(groupList);
+  } else body.append(preview);
 
   // Where to seat them
   const seating = el("div", "dialog-section");
   seating.append(el("h3", null, "Where should they sit?"));
-  const mode = tableLabels.size ? "table" : "auto";
+  // Circles of friends each get a table; households just sit together.
+  const mode = tableLabels.size ? "table" : groups.size && !households ? "group" : "auto";
   if (tableLabels.size) {
     seating.append(radio("mode", "table", "Use the table column",
       `Seats people at ${plural(tableLabels.size, "table")} from your file, adding any that don't exist yet.`, true));
   }
   const last = lastTable(p);
+  if (groups.size) {
+    const big = [...groupSizes.values()].some(g => g.count > last.seats.length);
+    seating.append(radio("mode", "group", "Seat each group at its own table",
+      `Tables of ${last.seats.length} named after each group`
+      + (big ? `, with bigger groups shared across tables` : "")
+      + (ungrouped ? `. Anyone without a group fills the empty seats.` : "."), mode === "group"));
+  }
   seating.append(
     radio("mode", "auto", "Seat them automatically",
       `Fills empty seats, then adds tables of ${last.seats.length} as needed.`, mode === "auto"),
     radio("mode", "none", "Don't seat them yet", "Everyone goes on the unseated guest list for you to arrange.", false),
   );
-  const keepGroups = checkbox(`Keep parties together (${plural(groups.size, "party", "parties")} found)`, true);
+  const keepGroups = checkbox(`Keep each group together (${plural(groups.size, "group")} found)`, true);
   if (groups.size) seating.append(keepGroups.label);
   body.append(seating);
 
@@ -400,11 +586,11 @@ function showImportDialog(fileName, { guests, columns }) {
 
 function downloadTemplate() {
   const csv = [
-    "First name,Last name,Table,Party,RSVP,Notes",
-    "Jane,Smith,1,Smith family,Yes,Vegetarian",
-    "John,Smith,1,Smith family,Yes,",
-    "Priya,Patel,2,,Yes,Nut allergy",
-    "Tom,Brown,,,No,",
+    "First name,Last name,Group,Table,RSVP,Notes",
+    "Jane,Smith,Family,1,Yes,Vegetarian",
+    "John,Smith,Family,1,Yes,",
+    "Priya,Patel,Uni friends,2,Yes,Nut allergy",
+    "Tom,Brown,Uni friends,,No,",
   ].join("\r\n");
   downloadFile("guest-list-template.csv", csv, "text/csv");
 }
