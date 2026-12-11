@@ -71,6 +71,7 @@ function stepper(label, min, max, get, set) {
   row.append(el("span", "stepper-label", label), box);
   return {
     row,
+    setRange(lo, hi) { min = lo; max = hi; input.min = lo; input.max = hi; },
     refresh() {
       input.value = get();
       less.disabled = get() <= min;

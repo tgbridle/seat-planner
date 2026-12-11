@@ -1338,6 +1338,10 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .stepper-label { flex: 1; min-width: 110px; font-weight: 500; }
 .stepper { display: flex; align-items: center; gap: 2px; }
 .stepper .icon-btn { border: 1px solid var(--line); }
+/* "How many tables" inside an import choice */
+.choice .import-stepper { margin-top: 8px; padding: 0; border-top: none; }
+.choice .import-stepper .stepper-label { min-width: 0; color: var(--muted); }
+.choice .import-stepper input { margin-top: 0; }
 .stepper-input {
   width: 52px;
   height: 30px;

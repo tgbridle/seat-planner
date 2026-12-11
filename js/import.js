@@ -339,6 +339,55 @@ function seatByGroup(p, guests) {
   seatAutomatically(p, ungrouped, false, used);
 }
 
+// Spreads everyone evenly over a chosen number of tables, made just big
+// enough (one big table by default). Empty tables that still have their
+// starting name ("Table 1") are used first. With keepGroups, people in the
+// same party stay at the same table where they fit.
+function seatAtTables(p, guests, count, keepGroups) {
+  if (!guests.length) return;
+  const shape = lastTable(p).shape;
+  const size = Math.min(MAX_SEATS, Math.ceil(guests.length / count));
+  const spare = p.tables.filter(t => /^Table \d+$/.test(t.name) && guestsOf(t).length === 0);
+  const tables = [];
+  for (let i = 0; i < count; i++) {
+    let table = spare.shift();
+    if (table) {
+      // A bigger table may no longer fit where it was, so find it a new spot.
+      if (size > table.seats.length) Object.assign(table, { x: null, y: null });
+      table.seats = Array(size).fill(null);
+    } else {
+      table = newTable(p, shape, size);
+      p.tables.push(table);
+    }
+    tables.push(table);
+  }
+  const units = [];
+  const byGroup = new Map();
+  for (const g of guests) {
+    if (keepGroups && g.group) {
+      if (!byGroup.has(g.group)) { byGroup.set(g.group, []); units.push(byGroup.get(g.group)); }
+      byGroup.get(g.group).push(g);
+    } else units.push([g]);
+  }
+  // In list order, so people listed together sit together: the first table
+  // takes its share, then the next. A party that won't fit at the current
+  // table starts the next one, if there's room there.
+  const share = i => Math.floor(guests.length / count) + (i < guests.length % count ? 1 : 0);
+  let i = 0;
+  for (const unit of units) {
+    const seated = () => guestsOf(tables[i]).length;
+    while (i < count - 1 && (seated() >= share(i) || (seated() > 0 && seated() + unit.length > size))) i++;
+    let rest = unit;
+    for (let j = i; rest.length && j < i + count; j++) {
+      const table = tables[j % count];
+      const here = rest.slice(0, freeSeats(table));
+      for (const g of here) seatGuest(table, importedGuest(g));
+      rest = rest.slice(here.length);
+    }
+    if (rest.length) seatAutomatically(p, rest, false); // never lose anyone
+  }
+}
+
 // Works out which guests will actually be added, given the choices made.
 function prepareImport(p, guests, { replace, skipDeclined }) {
   const existing = new Set(replace ? [] : allGuests(p).map(g => g.name.toLowerCase()));
@@ -357,6 +406,7 @@ function importGuests(guests, options) {
     }
     if (options.mode === "table") seatByTableColumn(p, prepared.added);
     else if (options.mode === "group") seatByGroup(p, prepared.added);
+    else if (options.mode === "tables") seatAtTables(p, prepared.added, options.tableCount, options.keepGroups);
     else if (options.mode === "auto") seatAutomatically(p, prepared.added, options.keepGroups);
     else p.unseated.push(...prepared.added.map(g => importedGuest(g)));
   });
@@ -523,12 +573,21 @@ function showImportDialog(fileName, { guests, columns, households }) {
   const seating = el("div", "dialog-section");
   seating.append(el("h3", null, "Where should they sit?"));
   // Circles of friends each get a table; households just sit together.
-  const mode = tableLabels.size ? "table" : groups.size && !households ? "group" : "auto";
+  const mode = tableLabels.size ? "table" : groups.size && !households ? "group" : "tables";
   if (tableLabels.size) {
     seating.append(radio("mode", "table", "Use the table column",
       `Seats people at ${plural(tableLabels.size, "table")} from your file, adding any that don't exist yet.`, true));
   }
   const last = lastTable(p);
+  // "Seat them at 1 table of 30" with a − / + for how many tables
+  const tablesChoice = (() => {
+    const label = radio("mode", "tables", "Seat them at new tables", "", mode === "tables");
+    const detail = label.querySelector("span");
+    const counter = stepper("How many tables", 1, 1, () => tableCount, v => { tableCount = v; update(); });
+    counter.row.classList.add("import-stepper");
+    label.querySelector("div").append(counter.row);
+    return { label, detail, counter };
+  })();
   if (groups.size) {
     const big = [...groupSizes.values()].some(g => g.count > last.seats.length);
     seating.append(radio("mode", "group", "Seat each group at its own table",
@@ -537,8 +596,9 @@ function showImportDialog(fileName, { guests, columns, households }) {
       + (ungrouped ? `. Anyone without a group fills the empty seats.` : "."), mode === "group"));
   }
   seating.append(
-    radio("mode", "auto", "Seat them automatically",
-      `Fills empty seats, then adds tables of ${last.seats.length} as needed.`, mode === "auto"),
+    tablesChoice.label,
+    radio("mode", "auto", "Fill the empty seats",
+      `Uses the empty seats at your tables, then adds tables of ${last.seats.length} as needed.`, false),
     radio("mode", "none", "Don't seat them yet", "Everyone goes on the unseated guest list for you to arrange.", false),
   );
   const keepGroups = checkbox(`Keep each group together (${plural(groups.size, "group")} found)`, true);
@@ -556,8 +616,10 @@ function showImportDialog(fileName, { guests, columns, households }) {
   options.append(note);
   body.append(options);
 
+  let tableCount = 1;
   const chosen = () => ({
     mode: body.querySelector("input[name=mode]:checked").value,
+    tableCount,
     keepGroups: groups.size > 0 && keepGroups.input.checked,
     replace: replace.input.checked,
     skipDeclined: declinedCount > 0 && skipDeclined.input.checked,
@@ -572,7 +634,18 @@ function showImportDialog(fileName, { guests, columns, households }) {
   const update = () => {
     const opts = chosen();
     const { added, duplicates } = prepareImport(p, guests, opts);
-    keepGroups.label.hidden = opts.mode !== "auto";
+    keepGroups.label.hidden = opts.mode !== "auto" && opts.mode !== "tables";
+    // How many tables: from as few as fit (100 seats each) to one each
+    const n = added.length;
+    const fewest = Math.max(1, Math.ceil(n / MAX_SEATS)), most = Math.max(1, Math.min(n, MAX_BULK_TABLES));
+    tableCount = clamp(tableCount, fewest, most);
+    tablesChoice.counter.setRange(fewest, most);
+    tablesChoice.counter.refresh();
+    const size = Math.ceil(n / tableCount) || 1;
+    tablesChoice.detail.textContent = tableCount === 1
+      ? `One table of ${plural(size, "seat")}. Add more tables to spread people out.`
+      : `${tableCount} tables of ${plural(size, "seat")}, with people shared evenly.`;
+    tablesChoice.counter.row.hidden = opts.mode !== "tables";
     go.textContent = `Import ${plural(added.length, "guest")}`;
     go.disabled = added.length === 0;
     note.textContent = duplicates ? `${plural(duplicates, "guest is", "guests are")} already in your plan and will be skipped.` : "";

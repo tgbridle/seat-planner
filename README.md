@@ -15,12 +15,12 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - Lay out tables on a floor plan: add several at once, drag them around, change shape and number of seats (type a number, or press + and -), duplicate and remove them. Removing a table with guests on it asks first, and its guests move to the unseated guest list.
 - Zoom and pan the floor: pinch on a trackpad or touch screen, Ctrl + mouse wheel, or drag empty floor.
 - Add guests, drag them between tables or onto the unseated guest list, and reorder guests and tables in the list. Works with a mouse or a finger.
-- Names on the floor plan show in full where they fit. A longer name puts the surname on a second line, and only a very long name or surname (over about 12 letters) is shortened with "…".
+- Names on the floor plan show the surname under the first name, and only a very long name or surname (over about 12 letters) is shortened with "…".
 - The unseated guest list shows how many are still to seat out of everyone (e.g. "4 of 36").
 - Give guests notes (like "vegetarian") and seating preferences: same table as, different table from, next to, not next to.
 - Broken preferences are flagged on the floor and in the list, with one-click fixes.
 - Add a guest list by pasting names (or rows from a spreadsheet), or from an Excel, CSV or Numbers file. It finds name, group, table, party, RSVP and notes columns, and can seat everyone automatically.
-- Guests can come in groups (like "Family" or "Uni mates") with no fixed template: a two-column spreadsheet of names and groups (headings optional, either column first), or a pasted list with a heading above each group, "Sarah Jones - Uni", "Sarah Jones (Uni)" or "Uni: Sarah, Tom". Each group can then get its own table, named after it, with big groups shared across tables.
+- Guests can come in groups (like "Family" or "Uni mates") with no fixed template: a two-column spreadsheet of names and groups (headings optional, either column first), or a pasted list with a heading above each group, "Sarah Jones - Uni", "Sarah Jones (Uni)" or "Uni: Sarah, Tom". Each group can then get its own table, named after it, with big groups shared across tables. A list without groups goes on one big table by default; choose more tables and people are shared evenly between them, in list order.
 - Set the venue capacity and see how many places are left.
 - Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
 - Explore a sample wedding, share a view-only link, and send feedback.
