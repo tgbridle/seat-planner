@@ -499,6 +499,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   position: absolute;
   display: flex;
   align-items: center;
+  justify-content: center;
   max-width: 96px; /* = LABEL_W in geometry.js */
   padding: 2px 6px;
   border-radius: 12px;
@@ -511,18 +512,23 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .gtext {
   font-weight: 500;
 }
-/* On the plan a long name puts the surname underneath (see fillPlanName);
-   each line ends in "…" if it's still too long. Two lines = LABEL_H in
-   geometry.js. */
+/* On the plan a name with a space puts the surname underneath the first
+   name (see fillPlanName); each line ends in "…" if it's too long. Two
+   lines = LABEL_H in geometry.js. */
 .label .gtext {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  column-gap: 0.28em;
+  flex-direction: column;
+  align-items: center;
   min-width: 0;
   line-height: 17px;
   text-align: center;
 }
+/* Two-line names use the full label width (LABEL_W less padding), so the ×
+   sits well clear of the name and a tap on a short name ("Ben / Hall")
+   isn't taken as a tap on the × when zoomed out on a phone. */
+.label .gtext.two-line { width: 84px; }
+.label.on-left .gtext { align-items: flex-end; text-align: right; }
+.label.on-right .gtext { align-items: flex-start; text-align: left; }
 .label .gtext > span {
   min-width: 0;
   max-width: 100%;

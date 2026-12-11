@@ -149,18 +149,18 @@ function noteMark(guest) {
 // "Guest 7" -> "G7", "Anna Smith" -> "AS"
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 
-// A name on the plan, in two parts: everything up to the surname, and the
-// surname (with any "van der", "de la" before it). They share one line when
-// they fit, and otherwise the surname goes underneath. Each part ends in "…"
-// if it's still too long, so the surname always shows.
+// A name on the plan, in two lines: everything up to the surname, then the
+// surname (with any "van der", "de la" before it). Each line ends in "…" if
+// it's too long, so the surname always shows.
 function fillPlanName(node, name) {
   const words = name.trim().split(/\s+/);
   let cut = words.length - 1;
   while (cut > 1 && /^\p{Ll}/u.test(words[cut - 1])) cut--;
   const parts = cut > 0 ? [words.slice(0, cut).join(" "), words.slice(cut).join(" ")] : [name];
   // The space between keeps the text "First Last" for screen readers and
-  // copying; as a flex gap it takes no room.
+  // copying; between flex items it takes no room.
   node.replaceChildren(...parts.flatMap((part, i) => i ? [" ", el("span", "", part)] : [el("span", "", part)]));
+  node.classList.toggle("two-line", parts.length > 1);
 }
 
 function countText(table) {
@@ -354,6 +354,9 @@ function renderTable(table) {
     label.dataset.guest = guest.id;
     label.title = guest.name; // notes show in a bubble on hover (see noteTip)
     label.classList.toggle("conflict", ui.marks.guests.has(guest.id));
+    // Names beside a seat line up against it rather than floating in the middle
+    if (p.nx < -0.5) label.classList.add("on-left");
+    else if (p.nx > 0.5) label.classList.add("on-right");
     Object.assign(label.style, {
       left: cx + p.lx + "px",
       top: cy + p.ly + "px",
