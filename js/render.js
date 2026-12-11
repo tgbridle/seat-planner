@@ -378,6 +378,21 @@ function renderTable(table) {
     wrap.append(seat, label);
   });
 
+  // While a guest is being dragged, a spot shows at each end of a rectangle
+  // that has no chair there yet: drop them on it to sit at that end.
+  if (editable && table.shape === "rect") {
+    for (const side of ["left", "right"]) {
+      if (table.ends && table.ends[side]) continue;
+      const slot = el("div", "seat end-slot");
+      slot.innerHTML = ICONS.plus;
+      slot.dataset.end = side;
+      slot.title = `Seat them at the ${side} end`;
+      Object.assign(slot.style, { left: cx + (side === "left" ? -1 : 1) * (W / 2 + GAP) + "px", top: cy + "px" });
+      dropTarget(slot, { tableId: table.id, end: side });
+      wrap.append(slot);
+    }
+  }
+
   if (editable && !isCompact()) wrap.append(renderMenu(table));
   return wrap;
 }

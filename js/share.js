@@ -17,7 +17,12 @@ const MAX_SHARE_BYTES = 2_000_000; // refuse links that unpack to something huge
 function packPlan(p) {
   return {
     n: p.eventName,
-    t: p.tables.map(t => [t.name, SHAPES.indexOf(t.shape), Math.round(t.x), Math.round(t.y), t.seats.map(g => (g ? g.name : 0))]),
+    // The 6th item (only when there are end chairs): 1 = left end, 2 = right end, 3 = both.
+    t: p.tables.map(t => {
+      const packed = [t.name, SHAPES.indexOf(t.shape), Math.round(t.x), Math.round(t.y), t.seats.map(g => (g ? g.name : 0))];
+      if (t.ends) packed.push((t.ends.left ? 1 : 0) + (t.ends.right ? 2 : 0));
+      return packed;
+    }),
     u: p.unseated.map(g => g.name),
     c: p.venueCapacity,
   };
@@ -30,8 +35,10 @@ function unpackPlan(data) {
   return normalizePlan({
     eventName: data.n,
     tables: list(data.t).map(t => {
-      const [name, shape, x, y, seats] = list(t);
-      return { name, shape: SHAPES[shape], x, y, seats: list(seats).map(guest) };
+      const [name, shape, x, y, seats, ends] = list(t);
+      const table = { name, shape: SHAPES[shape], x, y, seats: list(seats).map(guest) };
+      if (Number.isInteger(ends)) table.ends = { left: (ends & 1) > 0, right: (ends & 2) > 0 };
+      return table;
     }),
     unseated: list(data.u).map(guest).filter(Boolean),
     venueCapacity: data.c,

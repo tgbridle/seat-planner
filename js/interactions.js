@@ -102,6 +102,7 @@ document.addEventListener("click", e => {
 // ================= Moving guests (drag and drop) =================
 // Drop a guest on:
 //   an empty seat           -> they sit there
+//   the spot at a rectangle's end -> they sit at that end
 //   a table, or anyone at it -> they join that table
 //   a row in the list        -> they go just above/below that person
 //   "Guest list (unseated)"               -> they're unseated
@@ -121,11 +122,15 @@ function draggable(node, guestId) {
     closeCard();
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", guestId);
-    requestAnimationFrame(() => node.classList.add("dragging")); // after the browser snapshots the drag image
+    requestAnimationFrame(() => { // after the browser snapshots the drag image
+      node.classList.add("dragging");
+      document.body.classList.add("dragging-guest");
+    });
   });
   node.addEventListener("dragend", () => {
     draggingId = null;
     node.classList.remove("dragging");
+    document.body.classList.remove("dragging-guest");
     clearDropHighlights();
   });
 }
@@ -265,6 +270,7 @@ function touchDrag(node, item) {
       cancelAnimationFrame(scroller);
       if (ghost) ghost.remove();
       node.classList.remove("dragging");
+      document.body.classList.remove("dragging-guest");
       clearDropHighlights();
     };
     const onMove = ev => {
@@ -275,6 +281,7 @@ function touchDrag(node, item) {
         ghost = el("div", "drag-ghost", dragLabel(item));
         document.body.append(ghost);
         node.classList.add("dragging");
+        if (item.guestId) document.body.classList.add("dragging-guest");
         closeCard();
         closePicker();
         scroller = requestAnimationFrame(scrollLoop);
@@ -337,6 +344,12 @@ function findDrop(x, y, item) {
     mark(row, after ? "drop-after" : "drop-before");
     const tableId = groupTable(row.closest(".group"));
     return () => moveGuest(id, { tableId, anchorId: row.dataset.guest, after });
+  }
+  const endSlot = under.closest(".end-slot");
+  if (endSlot) {
+    mark(endSlot, "drop-over");
+    const tableId = endSlot.closest(".table-wrap").dataset.table, end = endSlot.dataset.end;
+    return () => moveGuest(id, { tableId, end });
   }
   const seat = under.closest(".seat.open");
   if (seat) {
@@ -597,8 +610,14 @@ function visibleArea() {
 document.addEventListener("pointerdown", e => {
   if (ui.cardGuestId && !e.target.closest("#card, #picker, [data-guest]")) closeCard();
 });
-panelEl.addEventListener("scroll", () => { positionCard(); positionPicker(); });
-window.addEventListener("resize", () => { positionCard(); positionPicker(); });
+// The picker is defined in picker.js, which loads after this file: a resize
+// while the page is still loading mustn't call it before it exists.
+const positionFloating = () => {
+  positionCard();
+  if (typeof positionPicker === "function") positionPicker();
+};
+panelEl.addEventListener("scroll", positionFloating);
+window.addEventListener("resize", positionFloating);
 // The keyboard opening or closing changes how much of the screen shows.
 // Where the keyboard covers the page rather than shrinking it (iPhones),
 // fit the app into what's left, so the top bar stays on screen.
@@ -610,7 +629,7 @@ function fitApp() {
   app.style.height = covered ? height + "px" : "";
 }
 if (window.visualViewport) {
-  const onView = () => { fitApp(); positionCard(); positionPicker(); };
+  const onView = () => { fitApp(); positionFloating(); };
   visualViewport.addEventListener("resize", onView);
   visualViewport.addEventListener("scroll", onView);
 }

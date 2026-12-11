@@ -355,6 +355,7 @@ function seatAtTables(p, guests, count, keepGroups) {
       // A bigger table may no longer fit where it was, so find it a new spot.
       if (size > table.seats.length) Object.assign(table, { x: null, y: null });
       table.seats = Array(size).fill(null);
+      delete table.ends;
     } else {
       table = newTable(p, shape, size);
       p.tables.push(table);

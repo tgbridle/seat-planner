@@ -5,7 +5,7 @@
 // A plan looks like:
 //   {
 //     eventName: "Our Wedding",
-//     tables: [{ id, name, shape, x, y, seats: [guest | null, ...] }],
+//     tables: [{ id, name, shape, x, y, seats: [guest | null, ...], ends? }],
 //     unseated: [guest, ...],   // guests without a table ("Guest list (unseated)")
 //     venueCapacity: 120,       // how many people the venue holds, or null if not set
 //     rules: [{ id, type, a, b }], // seating preferences between two guests (see RULE_TYPES)
@@ -16,6 +16,10 @@
 //
 // A table's seats list is its chairs, so its length is the table's capacity
 // and null means an empty chair. x/y is the centre of the table top.
+//
+// A rectangle can also have a chair at either end: ends = { left, right }
+// (left out when it has none). The seats list then runs: the left end
+// chair, the top row, the bottom row, the right end chair.
 
 const SHAPES = ["rect", "square", "round", "oval"];
 const SHAPE_NAMES = { rect: "Rectangle", square: "Square", round: "Round", oval: "Oval" };
@@ -73,7 +77,7 @@ function normalizePlan(raw) {
     let seats = Array.isArray(t.seats) ? t.seats : Array.isArray(t.guests) ? t.guests : [];
     seats = seats.slice(0, MAX_SEATS).map(guest);
     if (!seats.length) seats = Array(DEFAULT_SEATS).fill(null);
-    return {
+    const table = {
       id: id(t.id),
       name: cleanText(t.name, 80) || "Table " + (i + 1),
       shape: SHAPES.includes(t.shape) ? t.shape : "rect",
@@ -81,6 +85,11 @@ function normalizePlan(raw) {
       y: number(t.y),
       seats,
     };
+    if (table.shape === "rect" && t.ends && typeof t.ends === "object") {
+      const left = t.ends.left === true, right = t.ends.right === true;
+      if ((left || right) && seats.length >= left + right) table.ends = { left, right };
+    }
+    return table;
   });
   if (!tables.length) return null;
 
@@ -150,25 +159,76 @@ function takeOut(found) {
   else found.list.splice(found.index, 1);
 }
 
-// Puts a guest in the given empty seat, else the first empty seat.
-// A full table gets an extra chair.
+// ----- End chairs (rectangles only) -----
+
+// Where the chairs along the sides are in the seats list: [start, end).
+function sideRange(table) {
+  const e = table.ends || {};
+  return [e.left ? 1 : 0, table.seats.length - (e.right ? 1 : 0)];
+}
+
+// The last empty chair along the sides, or -1.
+function emptySideChair(table) {
+  const [start, end] = sideRange(table);
+  for (let i = end - 1; i >= start; i--) if (!table.seats[i]) return i;
+  return -1;
+}
+
+// Takes away an empty end chair, if there is one. Returns true if it did.
+function dropEmptyEnd(table, side) {
+  const e = table.ends;
+  if (!e || !e[side]) return false;
+  const i = side === "left" ? 0 : table.seats.length - 1;
+  if (table.seats[i]) return false;
+  table.seats.splice(i, 1);
+  e[side] = false;
+  if (!e.left && !e.right) delete table.ends;
+  return true;
+}
+
+// Seats a guest at one end of a rectangle. If there's no chair there yet,
+// an empty chair moves there from the sides (or from the other end), so the
+// table keeps its number of chairs; a full table gets an extra one. If
+// someone's already at that end, the guest just joins the table.
+function seatAtEnd(table, guest, side) {
+  if (table.shape !== "rect") { seatGuest(table, guest); return; }
+  const e = table.ends || {};
+  if (e[side]) { seatGuest(table, guest, side === "left" ? 0 : table.seats.length - 1); return; }
+  const spare = emptySideChair(table);
+  if (spare !== -1) table.seats.splice(spare, 1);
+  else dropEmptyEnd(table, side === "left" ? "right" : "left");
+  if (side === "left") table.seats.unshift(guest); else table.seats.push(guest);
+  table.ends = { left: !!(table.ends && table.ends.left), right: !!(table.ends && table.ends.right), [side]: true };
+}
+
+// Puts a guest in the given empty seat, else the first empty chair along
+// the sides, else an empty end chair. A full table gets an extra chair.
 function seatGuest(table, guest, seatIndex) {
   if (seatIndex != null && !table.seats[seatIndex]) { table.seats[seatIndex] = guest; return; }
-  const free = table.seats.indexOf(null);
-  if (free === -1) table.seats.push(guest); else table.seats[free] = guest;
+  const [start, end] = sideRange(table);
+  let free = table.seats.slice(start, end).indexOf(null);
+  free = free === -1 ? table.seats.indexOf(null) : start + free;
+  if (free === -1) table.seats.splice(end, 0, guest); else table.seats[free] = guest;
 }
 
 // Puts a guest into a table's seats (or the unseated list) just before or
 // after another guest, so they show up in that spot in the guest list.
 // A table keeps its number of chairs if it has an empty one to give up.
+// End chairs stay put: the guest goes along the sides.
 function insertGuest(plan, guest, tableId, anchorId, after) {
-  const list = tableId ? findTable(plan, tableId).seats : plan.unseated;
+  const table = tableId ? findTable(plan, tableId) : null;
+  const list = table ? table.seats : plan.unseated;
   const anchor = list.findIndex(g => g && g.id === anchorId);
-  const at = anchor === -1 ? list.length : anchor + (after ? 1 : 0);
+  let at = anchor === -1 ? list.length : anchor + (after ? 1 : 0);
+  if (table) {
+    const [start, end] = sideRange(table);
+    at = clamp(at, start, end);
+  }
   list.splice(at, 0, guest);
-  if (tableId) {
-    const empty = list.lastIndexOf(null);
+  if (table) {
+    const empty = emptySideChair(table);
     if (empty !== -1) list.splice(empty, 1);
+    else dropEmptyEnd(table, "right") || dropEmptyEnd(table, "left");
   }
 }
 

@@ -492,7 +492,16 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   box-shadow: var(--shadow);
   transition: background 0.15s, transform 0.15s;
 }
-.seat.open svg { width: 14px; height: 14px; }
+.seat.open svg, .end-slot svg { width: 14px; height: 14px; }
+/* The spot at a rectangle's end, shown only while dragging a guest */
+.end-slot {
+  display: none;
+  background: var(--card);
+  border: 2px dashed var(--accent);
+  color: var(--accent);
+  opacity: 0.75;
+}
+.dragging-guest .end-slot { display: flex; }
 .seat.open:hover { background: var(--accent-soft); transform: scale(1.12); }
 
 .label {
@@ -562,7 +571,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 
 /* Drag and drop feedback */
 .drop-over.seat, .drop-over.label { outline: 2px dashed var(--accent); outline-offset: 2px; }
-.drop-over.seat.open { opacity: 1; background: var(--accent-soft); }
+.drop-over.seat.open, .drop-over.end-slot { opacity: 1; background: var(--accent-soft); }
 .drop-over.surface { border: 2px dashed var(--accent); background: var(--accent-soft); }
 .drop-over.group { background: var(--accent-soft); }
 /* In the list, a line shows where the guest (or table) will land. */

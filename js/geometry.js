@@ -12,20 +12,25 @@ const snap = v => Math.round(v / GRID) * GRID;
 
 // The table top's size, and each seat's position relative to the table's
 // centre. (nx, ny) points away from the table, so names can be placed on
-// the outside of each seat.
-function seatLayout(shape, n) {
+// the outside of each seat. A rectangle's end chairs (ends = { left, right })
+// come first and last, with the rest shared between the two long sides.
+function seatLayout(shape, n, ends = {}) {
   const seats = [];
   let W, H;
 
   if (shape === "rect") {
-    const top = Math.ceil(n / 2), bottom = n - top;
+    const left = ends.left ? 1 : 0, right = ends.right ? 1 : 0;
+    const sides = n - left - right;
+    const top = Math.ceil(sides / 2), bottom = sides - top;
     W = Math.max(2, top) * SPACING;
     H = 100;
     const row = (count, y, ny) => {
       for (let i = 0; i < count; i++) seats.push({ x: -W / 2 + (i + 0.5) * W / count, y, nx: 0, ny });
     };
+    if (left) seats.push({ x: -W / 2 - GAP, y: 0, nx: -1, ny: 0 });
     row(top, -H / 2 - GAP, -1);
     row(bottom, H / 2 + GAP, 1);
+    if (right) seats.push({ x: W / 2 + GAP, y: 0, nx: 1, ny: 0 });
   } else if (shape === "square") {
     const perSide = [0, 0, 0, 0];
     for (let i = 0; i < n; i++) perSide[i % 4]++;
@@ -65,14 +70,23 @@ function seatLayout(shape, n) {
 // The seats either side of seat i, for "sits next to" preferences.
 // Seats go round round, oval and square tables in order, so the first and
 // last are neighbours. A rectangle has two separate rows (seatLayout puts
-// the top row first), each running left to right.
+// the top row first), each running left to right; an end chair sits next to
+// the first (left end) or last (right end) seat of both rows.
 function neighbourSeats(table, i) {
   const n = table.seats.length;
   if (n < 2) return [];
   if (table.shape !== "rect") return [...new Set([(i + n - 1) % n, (i + 1) % n])].filter(j => j !== i);
-  const top = Math.ceil(n / 2);
-  const [start, end] = i < top ? [0, top] : [top, n];
-  return [i - 1, i + 1].filter(j => j >= start && j < end);
+  const [start, end] = sideRange(table);
+  const top = Math.ceil((end - start) / 2);
+  const rows = [[start, start + top], [start + top, end]].filter(([a, b]) => b > a);
+  const ends = table.ends || {};
+  if (ends.left && i === 0) return rows.map(([a]) => a);
+  if (ends.right && i === n - 1) return rows.map(([, b]) => b - 1);
+  const [a, b] = rows.find(([a, b]) => i >= a && i < b);
+  const result = [i - 1, i + 1].filter(j => j >= a && j < b);
+  if (ends.left && i === a) result.push(0);
+  if (ends.right && i === b - 1) result.push(n - 1);
+  return result;
 }
 
 // LABEL_W must match .label's max-width in app.css, and stay below SPACING
@@ -81,18 +95,19 @@ function neighbourSeats(table, i) {
 const LABEL_W = 96, LABEL_H = 38, SEAT_R = 16, LABEL_OFFSET = 22, MENU_H = 56, PAD = 12;
 
 // The box a table needs for its top, seats, name labels and menu.
-// (cx, cy) is the table's centre inside that box. Depends only on the shape
-// and number of seats, so results are remembered.
+// (cx, cy) is the table's centre inside that box. Depends only on the shape,
+// number of seats and end chairs, so results are remembered.
 const geometryCache = new Map();
 
 function geometry(table) {
-  const key = table.shape + ":" + table.seats.length;
-  if (!geometryCache.has(key)) geometryCache.set(key, computeGeometry(table.shape, table.seats.length));
+  const ends = (table.shape === "rect" && table.ends) || {};
+  const key = table.shape + ":" + table.seats.length + (ends.left ? "L" : "") + (ends.right ? "R" : "");
+  if (!geometryCache.has(key)) geometryCache.set(key, computeGeometry(table.shape, table.seats.length, ends));
   return geometryCache.get(key);
 }
 
-function computeGeometry(shape, n) {
-  const { W, H, seats } = seatLayout(shape, n);
+function computeGeometry(shape, n, ends) {
+  const { W, H, seats } = seatLayout(shape, n, ends);
   let minX = -W / 2, maxX = W / 2, minY = -H / 2, maxY = H / 2;
   const placed = seats.map(s => {
     const lx = s.x + s.nx * LABEL_OFFSET, ly = s.y + s.ny * LABEL_OFFSET;

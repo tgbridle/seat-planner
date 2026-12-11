@@ -240,15 +240,17 @@ function renameGuest(guestId, name) {
 //   { tableId }                 that table (first empty seat, or a new chair)
 //   { tableId: null }           "Guest list (unseated)"
 //   { tableId, anchorId, after } just before/after another guest in the list
-function moveGuest(guestId, { tableId = null, seatIndex = null, anchorId = null, after = false }) {
+//   { tableId, end }            the "left" or "right" end of a rectangle
+function moveGuest(guestId, { tableId = null, seatIndex = null, anchorId = null, after = false, end = null }) {
   if (anchorId === guestId) return;
   store.commit(p => {
     const found = locateGuest(p, guestId);
     if (!found) return;
     const fromTableId = found.table ? found.table.id : null;
-    if (fromTableId === tableId && seatIndex == null && anchorId == null) return; // dropped where it was
+    if (fromTableId === tableId && seatIndex == null && anchorId == null && !end) return; // dropped where it was
     takeOut(found);
     if (anchorId) insertGuest(p, found.guest, tableId, anchorId, after);
+    else if (tableId && end) seatAtEnd(findTable(p, tableId), found.guest, end);
     else if (tableId) seatGuest(findTable(p, tableId), found.guest, seatIndex);
     else p.unseated.push(found.guest);
   });
@@ -305,6 +307,7 @@ function duplicateTable(tableId) {
     const index = p.tables.findIndex(t => t.id === tableId);
     const table = p.tables[index];
     const created = newTable(p, table.shape, table.seats.length);
+    if (table.ends) created.ends = { ...table.ends };
     Object.assign(created, findFreeSpot(p, created, { x: table.x + geometry(table).width, y: table.y }));
     p.tables.splice(index + 1, 0, created);
     id = created.id;
@@ -314,14 +317,18 @@ function duplicateTable(tableId) {
 
 // Sets how many chairs a table has, adding empty ones or taking empty ones
 // away. It can't go below the number of people sat there, or above
-// MAX_SEATS. Returns the number it ended up with.
+// MAX_SEATS. Returns the number it ended up with. New chairs go along the
+// sides; an empty end chair is the first to go.
 function setSeats(tableId, count) {
   const table = findTable(store.plan, tableId);
   const target = clamp(Math.round(count), Math.max(1, guestsOf(table).length), MAX_SEATS);
   store.commit(p => {
-    const seats = findTable(p, tableId).seats;
-    while (seats.length < target) seats.push(null);
-    while (seats.length > target) seats.splice(seats.lastIndexOf(null), 1);
+    const t = findTable(p, tableId);
+    while (t.seats.length < target) t.seats.splice(sideRange(t)[1], 0, null);
+    while (t.seats.length > target) {
+      if (dropEmptyEnd(t, "right") || dropEmptyEnd(t, "left")) continue;
+      t.seats.splice(emptySideChair(t), 1);
+    }
   });
   return target;
 }
@@ -333,8 +340,13 @@ function setVenueCapacity(capacity) {
   store.commit(p => { p.venueCapacity = capacity; });
 }
 
+// Only rectangles have end chairs; in another shape they're just chairs.
 function setShape(tableId, shape) {
-  store.commit(p => { findTable(p, tableId).shape = shape; });
+  store.commit(p => {
+    const table = findTable(p, tableId);
+    table.shape = shape;
+    if (shape !== "rect") delete table.ends;
+  });
 }
 
 // Anyone sitting there moves to "Guest list (unseated)".
