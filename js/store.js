@@ -237,7 +237,8 @@ function renameGuest(guestId, name) {
 
 // Moves a guest to:
 //   { tableId, seatIndex }      a particular empty seat
-//   { tableId }                 that table (first empty seat, or a new chair)
+//   { tableId }                 that table (first empty seat, or a new chair);
+//                               their own table, from an end: back to the sides
 //   { tableId: null }           "Guest list (unseated)"
 //   { tableId, anchorId, after } just before/after another guest in the list
 //   { tableId, end }            the "left" or "right" end of a rectangle
@@ -247,7 +248,12 @@ function moveGuest(guestId, { tableId = null, seatIndex = null, anchorId = null,
     const found = locateGuest(p, guestId);
     if (!found) return;
     const fromTableId = found.table ? found.table.id : null;
-    if (fromTableId === tableId && seatIndex == null && anchorId == null && !end) return; // dropped where it was
+    if (fromTableId === tableId && seatIndex == null && anchorId == null && !end) {
+      // Dropped on their own table: someone at an end goes back to the sides.
+      const side = endAt(found.table, found.index);
+      if (side) endToSides(found.table, side);
+      return;
+    }
     takeOut(found);
     if (anchorId) insertGuest(p, found.guest, tableId, anchorId, after);
     else if (tableId && end) seatAtEnd(findTable(p, tableId), found.guest, end);

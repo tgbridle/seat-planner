@@ -201,6 +201,24 @@ function seatAtEnd(table, guest, side) {
   table.ends = { left: !!(table.ends && table.ends.left), right: !!(table.ends && table.ends.right), [side]: true };
 }
 
+// Which end chair seat i is ("left" or "right"), or null.
+function endAt(table, i) {
+  const e = table.ends || {};
+  if (e.left && i === 0) return "left";
+  if (e.right && i === table.seats.length - 1) return "right";
+  return null;
+}
+
+// Takes the guest at an end back to the long sides, with their chair, so the
+// table goes back to its usual layout at that end.
+function endToSides(table, side) {
+  const guest = side === "left" ? table.seats.shift() : table.seats.pop();
+  table.ends[side] = false;
+  if (!table.ends.left && !table.ends.right) delete table.ends;
+  const [start, end] = sideRange(table);
+  table.seats.splice(side === "left" ? start : end, 0, guest);
+}
+
 // Puts a guest in the given empty seat, else the first empty chair along
 // the sides, else an empty end chair. A full table gets an extra chair.
 function seatGuest(table, guest, seatIndex) {
