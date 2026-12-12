@@ -135,6 +135,47 @@ function draggable(node, guestId) {
   });
 }
 
+// An empty chair on a rectangle can be dragged to an end of its own table,
+// and from an end back onto the table to return it to the sides.
+let draggingChair = null;
+
+function chairDraggable(node, tableId, index) {
+  node.draggable = mousePointer.matches;
+  touchDrag(node, { chair: { tableId, index } });
+  node.addEventListener("dragstart", e => {
+    e.stopPropagation();
+    draggingChair = { tableId, index };
+    closeCard();
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", "");
+    requestAnimationFrame(() => { node.classList.add("dragging"); startChairDrag(node); });
+  });
+  node.addEventListener("dragend", () => {
+    draggingChair = null;
+    node.classList.remove("dragging");
+    endChairDrag();
+    clearDropHighlights();
+  });
+}
+
+function startChairDrag(node) {
+  document.body.classList.add("dragging-chair");
+  node.closest(".table-wrap").classList.add("chair-source");
+}
+
+function endChairDrag() {
+  document.body.classList.remove("dragging-chair");
+  document.querySelectorAll(".chair-source").forEach(n => n.classList.remove("chair-source"));
+}
+
+// What dropping the dragged chair on `target` would do, or null if nothing.
+function chairDrop(chair, target) {
+  if (!chair || target.tableId !== chair.tableId || target.seatIndex === chair.index) return null;
+  const table = findTable(store.plan, chair.tableId);
+  if (!table || !(target.end || endAt(table, chair.index))) return null;
+  return () => moveEmptyChair(chair.tableId, chair.index, target.end || null);
+}
+
 function acceptDrop(e) {
   if (!draggingId) return false;
   e.preventDefault();
@@ -152,8 +193,15 @@ function takeDrop(e) {
 }
 
 function dropTarget(node, target) {
+  const chairOk = e => {
+    if (!chairDrop(draggingChair, target)) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
+  };
   node.addEventListener("dragover", e => {
-    if (!acceptDrop(e) || node.classList.contains("drop-over")) return;
+    if (!chairOk(e) && !acceptDrop(e)) return;
+    if (node.classList.contains("drop-over")) return;
     clearDropHighlights();
     node.classList.add("drop-over");
   });
@@ -161,6 +209,8 @@ function dropTarget(node, target) {
     if (!node.contains(e.relatedTarget)) node.classList.remove("drop-over");
   });
   node.addEventListener("drop", e => {
+    const moveChair = chairDrop(draggingChair, target);
+    if (moveChair && chairOk(e)) { draggingChair = null; clearDropHighlights(); moveChair(); return; }
     const id = takeDrop(e);
     if (id) moveGuest(id, target);
   });
@@ -271,6 +321,7 @@ function touchDrag(node, item) {
       if (ghost) ghost.remove();
       node.classList.remove("dragging");
       document.body.classList.remove("dragging-guest");
+      if (item.chair) endChairDrag();
       clearDropHighlights();
     };
     const onMove = ev => {
@@ -282,6 +333,7 @@ function touchDrag(node, item) {
         document.body.append(ghost);
         node.classList.add("dragging");
         if (item.guestId) document.body.classList.add("dragging-guest");
+        if (item.chair) startChairDrag(node);
         closeCard();
         closePicker();
         scroller = requestAnimationFrame(scrollLoop);
@@ -308,6 +360,7 @@ function touchDrag(node, item) {
 }
 
 function dragLabel(item) {
+  if (item.chair) return "Empty seat";
   if (item.tableId) return findTable(store.plan, item.tableId).name;
   const found = locateGuest(store.plan, item.guestId);
   return found ? found.guest.name : "";
@@ -337,6 +390,22 @@ function findDrop(x, y, item) {
     return () => reorderTable(item.tableId, group.dataset.table, after);
   }
 
+  const onFloor = under.closest(".floor");
+  const tableOf = node => node.closest(".table-wrap").dataset.table;
+
+  if (item.chair) { // an empty chair: to an end of its own table, or from an end back to the sides
+    const { tableId } = item.chair;
+    const slot = onFloor && nearestOnFloor(x, y, `.table-wrap[data-table="${tableId}"] .end-slot`);
+    if (slot) {
+      mark(slot, "drop-over");
+      return chairDrop(item.chair, { tableId, end: slot.dataset.end });
+    }
+    const wrap = under.closest(`.table-wrap[data-table="${tableId}"]`);
+    const action = wrap && chairDrop(item.chair, { tableId });
+    if (action) mark(wrap.querySelector(".surface"), "drop-over");
+    return action;
+  }
+
   const id = item.guestId;
   const row = under.closest(".row[data-guest]");
   if (row && row.dataset.guest !== id) {
@@ -345,17 +414,15 @@ function findDrop(x, y, item) {
     const tableId = groupTable(row.closest(".group"));
     return () => moveGuest(id, { tableId, anchorId: row.dataset.guest, after });
   }
-  const endSlot = under.closest(".end-slot");
-  if (endSlot) {
-    mark(endSlot, "drop-over");
-    const tableId = endSlot.closest(".table-wrap").dataset.table, end = endSlot.dataset.end;
-    return () => moveGuest(id, { tableId, end });
-  }
-  const seat = under.closest(".seat.open");
-  if (seat) {
-    mark(seat, "drop-over");
-    const tableId = seat.closest(".table-wrap").dataset.table, seatIndex = Number(seat.dataset.index);
-    return () => moveGuest(id, { tableId, seatIndex });
+  // On the floor, seats are small under a finger, so the nearest one
+  // within a short reach counts.
+  const spot = onFloor && nearestOnFloor(x, y, ".end-slot, .seat.open, .seat[data-guest], .label[data-guest]", id);
+  if (spot) {
+    mark(spot, "drop-over");
+    const tableId = tableOf(spot);
+    if (spot.classList.contains("end-slot")) return () => moveGuest(id, { tableId, end: spot.dataset.end });
+    if (spot.classList.contains("open")) return () => moveGuest(id, { tableId, seatIndex: Number(spot.dataset.index) });
+    return () => moveGuest(id, { tableId, at: spot.dataset.guest });
   }
   const wrap = under.closest(".table-wrap");
   if (wrap) {
@@ -368,6 +435,24 @@ function findDrop(x, y, item) {
     return () => moveGuest(id, { tableId: groupTable(group) });
   }
   return null;
+}
+
+// The drop spot on the floor nearest the finger: one it's on, else the
+// closest within reach (seats can be tiny when zoomed out). Skips the
+// guest being dragged.
+function nearestOnFloor(x, y, selector, skipGuest) {
+  const REACH = 22;
+  let best = null, bestDist = REACH;
+  for (const node of document.querySelector(".floor").querySelectorAll(selector)) {
+    if (skipGuest && node.dataset.guest === skipGuest) continue;
+    const r = node.getBoundingClientRect();
+    if (!r.width) continue; // hidden
+    const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+    // Being right on a big name label counts a little less than being near a seat
+    const d = Math.hypot(dx, dy) + (dx || dy || !node.classList.contains("label") ? 0 : 4);
+    if (d < bestDist || (d === bestDist && !best)) { best = node; bestDist = d; }
+  }
+  return best;
 }
 
 // Holding a dragged guest near the top or bottom of the guest list scrolls

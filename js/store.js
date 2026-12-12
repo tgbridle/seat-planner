@@ -242,12 +242,16 @@ function renameGuest(guestId, name) {
 //   { tableId: null }           "Guest list (unseated)"
 //   { tableId, anchorId, after } just before/after another guest in the list
 //   { tableId, end }            the "left" or "right" end of a rectangle
-function moveGuest(guestId, { tableId = null, seatIndex = null, anchorId = null, after = false, end = null }) {
-  if (anchorId === guestId) return;
+function moveGuest(guestId, { tableId = null, seatIndex = null, anchorId = null, after = false, end = null, at = null }) {
+  if (anchorId === guestId || at === guestId) return;
   store.commit(p => {
     const found = locateGuest(p, guestId);
     if (!found) return;
     const fromTableId = found.table ? found.table.id : null;
+    if (at && fromTableId === tableId) { // dropped on someone at their own table: take their place
+      moveWithinTable(found.table, found.index, found.table.seats.findIndex(g => g && g.id === at));
+      return;
+    }
     if (fromTableId === tableId && seatIndex == null && anchorId == null && !end) {
       // Dropped on their own table: someone at an end goes back to the sides.
       const side = endAt(found.table, found.index);
@@ -260,6 +264,12 @@ function moveGuest(guestId, { tableId = null, seatIndex = null, anchorId = null,
     else if (tableId) seatGuest(findTable(p, tableId), found.guest, seatIndex);
     else p.unseated.push(found.guest);
   });
+}
+
+// Drags an empty chair to one end of a rectangle, or (no `end`) from an
+// end back to the sides.
+function moveEmptyChair(tableId, index, end) {
+  store.commit(p => { const t = findTable(p, tableId); if (t) moveChair(t, index, end); });
 }
 
 // A table like the last one (or in the given shape), at `near` if given.

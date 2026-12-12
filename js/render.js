@@ -337,6 +337,7 @@ function renderTable(table) {
       if (editable) {
         empty.addEventListener("click", e => { e.stopPropagation(); openPicker(empty, { tableId: table.id, seatIndex: i }, "floor"); });
         dropTarget(empty, { tableId: table.id, seatIndex: i });
+        if (table.shape === "rect") chairDraggable(empty, table.id, i);
       }
       wrap.append(empty);
       return;
@@ -372,14 +373,15 @@ function renderTable(table) {
       for (const node of [seat, label]) {
         node.addEventListener("click", e => { e.stopPropagation(); openCard(guest.id, "floor"); });
         draggable(node, guest.id);
-        dropTarget(node, { tableId: table.id });
+        dropTarget(node, { tableId: table.id, at: guest.id });
       }
     }
     wrap.append(seat, label);
   });
 
-  // While a guest is being dragged, a spot shows at each end of a rectangle
-  // that has no chair there yet: drop them on it to sit at that end.
+  // While a guest (or one of this table's empty chairs) is being dragged, a
+  // spot shows at each end of a rectangle that has no chair there yet: drop
+  // them on it to sit at that end.
   if (editable && table.shape === "rect") {
     for (const side of ["left", "right"]) {
       if (table.ends && table.ends[side]) continue;

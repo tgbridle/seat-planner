@@ -501,7 +501,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   color: var(--accent);
   opacity: 0.75;
 }
-.dragging-guest .end-slot { display: flex; }
+.dragging-guest .end-slot, .dragging-chair .chair-source .end-slot { display: flex; }
 .seat.open:hover { background: var(--accent-soft); transform: scale(1.12); }
 
 .label {

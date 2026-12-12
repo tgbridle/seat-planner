@@ -219,6 +219,39 @@ function endToSides(table, side) {
   table.seats.splice(side === "left" ? start : end, 0, guest);
 }
 
+// Moves guest i of a table into guest j's place, with the people between
+// shifting along one. Someone at an end comes back to the sides with their
+// chair; dropping someone on the person at an end swaps the two.
+function moveWithinTable(table, i, j) {
+  if (i === j || i < 0 || j < 0) return;
+  if (endAt(table, j)) { [table.seats[i], table.seats[j]] = [table.seats[j], table.seats[i]]; return; }
+  const guest = table.seats[i], target = table.seats[j];
+  const from = endAt(table, i);
+  table.seats.splice(i, 1);
+  if (from) {
+    table.ends[from] = false;
+    if (!table.ends.left && !table.ends.right) delete table.ends;
+    table.seats.splice(table.seats.indexOf(target), 0, guest);
+  } else {
+    table.seats.splice(j, 0, guest);
+  }
+}
+
+// Moves the empty chair at seat i to one end of a rectangle, or with no
+// `end`, from an end back to the sides. The number of chairs stays the same.
+function moveChair(table, i, end) {
+  if (table.shape !== "rect" || table.seats[i]) return;
+  const from = endAt(table, i);
+  if (!end) { if (from) endToSides(table, from); return; }
+  if (from === end || (table.ends && table.ends[end])) return;
+  table.seats.splice(i, 1);
+  const ends = { left: !!(table.ends && table.ends.left), right: !!(table.ends && table.ends.right) };
+  if (from) ends[from] = false;
+  ends[end] = true;
+  if (end === "left") table.seats.unshift(null); else table.seats.push(null);
+  table.ends = ends;
+}
+
 // Puts a guest in the given empty seat, else the first empty chair along
 // the sides, else an empty end chair. A full table gets an extra chair.
 function seatGuest(table, guest, seatIndex) {
