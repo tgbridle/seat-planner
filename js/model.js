@@ -219,37 +219,112 @@ function endToSides(table, side) {
   table.seats.splice(side === "left" ? start : end, 0, guest);
 }
 
-// Moves guest i of a table into guest j's place, with the people between
-// shifting along one. Someone at an end comes back to the sides with their
-// chair; dropping someone on the person at an end swaps the two.
-function moveWithinTable(table, i, j) {
-  if (i === j || i < 0 || j < 0) return;
-  if (endAt(table, j)) { [table.seats[i], table.seats[j]] = [table.seats[j], table.seats[i]]; return; }
-  const guest = table.seats[i], target = table.seats[j];
-  const from = endAt(table, i);
-  table.seats.splice(i, 1);
-  if (from) {
-    table.ends[from] = false;
-    if (!table.ends.left && !table.ends.right) delete table.ends;
-    table.seats.splice(table.seats.indexOf(target), 0, guest);
+// ----- Moving a seat around its own table -----
+// A seat (someone, or an empty chair) moves to `dest` on the same table:
+//   { seat: j }      takes seat j's place (on someone at an end: the two swap)
+//   { row, k }       a rectangle's "top" or "bottom" row, before the k-th
+//                    seat from the left (k = the row's length: at its right)
+//   { end }          a rectangle's "left" or "right" end
+// On a rectangle the moved seat lands as near as it can to where it was
+// dropped, and everyone else moves as little as possible. They keep their
+// order round the table, but the two rows may need to even up again (the
+// top row has the extra seat when the count is odd), so someone near a
+// corner may go round it.
+function moveSeat(table, i, dest) {
+  const seats = table.seats, j = dest.seat;
+  if (i < 0 || i >= seats.length || j === i || (j != null && (j < 0 || j >= seats.length))) return;
+  if (table.shape !== "rect") { if (j != null) ringShift(seats, i, j); return; }
+  if (j != null && endAt(table, j)) { [seats[i], seats[j]] = [seats[j], seats[i]]; return; }
+
+  const ends = { left: !!(table.ends && table.ends.left), right: !!(table.ends && table.ends.right) };
+  const old = seatLayout("rect", seats.length, ends).seats;
+  const tagged = seats.map((v, k) => ({ v, k })); // so we know who's who, empty chairs included
+  const item = tagged[i], from = endAt(table, i);
+  const [start, end] = sideRange(table);
+  const t = Math.ceil((end - start) / 2);
+  const top = tagged.slice(start, start + t), bottom = tagged.slice(start + t, end);
+  let left = ends.left ? tagged[0] : null, right = ends.right ? tagged[tagged.length - 1] : null;
+
+  // The others along the sides, in order round the table: clockwise from
+  // the top left.
+  const ring = [...top, ...bottom.slice().reverse()].filter(x => x !== item);
+  if (from === "left") left = null; else if (from === "right") right = null;
+
+  let row = null, goal = null, rings, between = null;
+  if (dest.end) {
+    if (dest.end === "left" ? left : right) return; // someone's already there
+    if (dest.end === "left") left = item; else right = item;
+    rings = [ring];
   } else {
-    table.seats.splice(j, 0, guest);
+    if (j != null) {
+      row = top.includes(tagged[j]) ? "top" : "bottom";
+      goal = old[j];
+    } else {
+      row = dest.row;
+      const line = row === "top" ? top : bottom, k = clamp(dest.k, 0, line.length);
+      goal = gapPoint(old, line.map(x => x.k), k, row);
+      // Dropped between two people in a row: it should end up between them.
+      // (At the end of a row, the one there may be pushed round the corner.)
+      if (k > 0 && k < line.length) between = [line[k - 1], line[k]].filter(x => x !== item);
+    }
+    rings = Array.from({ length: ring.length + 1 }, (_, at) => insertAt(ring, at, item));
   }
+
+  // Try laying each out along the two rows, turned a place or two either
+  // way, and keep the one with the least movement.
+  let best = null, bestCost = Infinity;
+  for (const r of rings) {
+    for (const turn of [0, 1, -1, 2, -2]) {
+      const rot = ((turn % (r.length || 1)) + r.length) % (r.length || 1);
+      const turned = [...r.slice(rot), ...r.slice(0, rot)];
+      const tt = Math.ceil(turned.length / 2);
+      const order = [...(left ? [left] : []), ...turned.slice(0, tt), ...turned.slice(tt).reverse(), ...(right ? [right] : [])];
+      const pos = seatLayout("rect", order.length, { left: !!left, right: !!right }).seats;
+      const topStart = left ? 1 : 0;
+      let cost = 0;
+      if (between) {
+        const n = order.indexOf(item), inRow = m => (m >= topStart && m < topStart + tt) === (n >= topStart && n < topStart + tt);
+        for (const x of between) { const m = order.indexOf(x); if (Math.abs(m - n) > 1 || !inRow(m)) cost += 500; }
+      }
+      order.forEach((x, n) => {
+        if (x === item) {
+          if (row && (n >= topStart && n < topStart + tt ? "top" : "bottom") !== row) cost += 1000;
+          if (goal) cost += 4 * Math.hypot(pos[n].x - goal.x, pos[n].y - goal.y);
+        } else {
+          cost += Math.hypot(pos[n].x - old[x.k].x, pos[n].y - old[x.k].y) * (x.v ? 1 : 0.5);
+        }
+      });
+      if (cost < bestCost - 0.01) { best = order; bestCost = cost; }
+    }
+  }
+  if (!best) return;
+  table.seats = best.map(x => x.v);
+  if (left || right) table.ends = { left: !!left, right: !!right }; else delete table.ends;
 }
 
-// Moves the empty chair at seat i to one end of a rectangle, or with no
-// `end`, from an end back to the sides. The number of chairs stays the same.
-function moveChair(table, i, end) {
-  if (table.shape !== "rect" || table.seats[i]) return;
-  const from = endAt(table, i);
-  if (!end) { if (from) endToSides(table, from); return; }
-  if (from === end || (table.ends && table.ends[end])) return;
-  table.seats.splice(i, 1);
-  const ends = { left: !!(table.ends && table.ends.left), right: !!(table.ends && table.ends.right) };
-  if (from) ends[from] = false;
-  ends[end] = true;
-  if (end === "left") table.seats.unshift(null); else table.seats.push(null);
-  table.ends = ends;
+// A copy of `list` with `x` put in at position `at`.
+function insertAt(list, at, x) {
+  return [...list.slice(0, at), x, ...list.slice(at)];
+}
+
+// Where a gap in a row is: between two seats, or half a seat beyond the
+// row's first or last one.
+function gapPoint(layout, indexes, k, row) {
+  const xs = indexes.map(i => layout[i].x);
+  const y = layout[indexes[0]] ? layout[indexes[0]].y : (row === "top" ? -1 : 1) * 78;
+  if (!xs.length) return { x: 0, y };
+  const half = xs.length > 1 ? (xs[1] - xs[0]) / 2 : SPACING / 2;
+  const x = k === 0 ? xs[0] - half : k === xs.length ? xs[k - 1] + half : (xs[k - 1] + xs[k]) / 2;
+  return { x, y };
+}
+
+// Moves seat i round a table into seat j's place, the ones between each
+// shifting one place along, whichever way round is shorter.
+function ringShift(seats, i, j) {
+  const n = seats.length, item = seats[i];
+  const step = (j - i + n) % n <= (i - j + n) % n ? 1 : -1;
+  for (let k = i; k !== j; k = (k + step + n) % n) seats[k] = seats[(k + step + n) % n];
+  seats[j] = item;
 }
 
 // Puts a guest in the given empty seat, else the first empty chair along

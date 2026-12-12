@@ -129,6 +129,7 @@ function draggable(node, guestId) {
   });
   node.addEventListener("dragend", () => {
     draggingId = null;
+    floorDrop = null;
     node.classList.remove("dragging");
     document.body.classList.remove("dragging-guest");
     clearDropHighlights();
@@ -152,6 +153,7 @@ function chairDraggable(node, tableId, index) {
   });
   node.addEventListener("dragend", () => {
     draggingChair = null;
+    floorDrop = null;
     node.classList.remove("dragging");
     endChairDrag();
     clearDropHighlights();
@@ -168,12 +170,27 @@ function endChairDrag() {
   document.querySelectorAll(".chair-source").forEach(n => n.classList.remove("chair-source"));
 }
 
-// What dropping the dragged chair on `target` would do, or null if nothing.
-function chairDrop(chair, target) {
-  if (!chair || target.tableId !== chair.tableId || target.seatIndex === chair.index) return null;
-  const table = findTable(store.plan, chair.tableId);
-  if (!table || !(target.end || endAt(table, chair.index))) return null;
-  return () => moveEmptyChair(chair.tableId, chair.index, target.end || null);
+// What's being dragged with the mouse: a guest, or an empty chair.
+function mouseItem() {
+  return draggingChair ? { chair: draggingChair } : draggingId ? { guestId: draggingId } : null;
+}
+
+// The table and seat a dragged item comes from, or null (an unseated guest).
+function seatOf(item) {
+  if (item.chair) {
+    const table = findTable(store.plan, item.chair.tableId);
+    return table ? { table, index: item.chair.index } : null;
+  }
+  const found = locateGuest(store.plan, item.guestId);
+  return found && found.table ? { table: found.table, index: found.index } : null;
+}
+
+// Moving round your own rectangle goes by exactly where on it you drop,
+// which the floor works out (see "Dropping on the floor" below).
+function roundOwnRect(node, tableId) {
+  const item = mouseItem();
+  const from = item && seatOf(item);
+  return !!from && from.table.id === tableId && from.table.shape === "rect" && !!node.closest(".floor");
 }
 
 function acceptDrop(e) {
@@ -193,14 +210,8 @@ function takeDrop(e) {
 }
 
 function dropTarget(node, target) {
-  const chairOk = e => {
-    if (!chairDrop(draggingChair, target)) return false;
-    e.preventDefault();
-    e.stopPropagation();
-    return true;
-  };
   node.addEventListener("dragover", e => {
-    if (!chairOk(e) && !acceptDrop(e)) return;
+    if (roundOwnRect(node, target.tableId) || !acceptDrop(e)) return;
     if (node.classList.contains("drop-over")) return;
     clearDropHighlights();
     node.classList.add("drop-over");
@@ -209,12 +220,36 @@ function dropTarget(node, target) {
     if (!node.contains(e.relatedTarget)) node.classList.remove("drop-over");
   });
   node.addEventListener("drop", e => {
-    const moveChair = chairDrop(draggingChair, target);
-    if (moveChair && chairOk(e)) { draggingChair = null; clearDropHighlights(); moveChair(); return; }
+    if (roundOwnRect(node, target.tableId)) return;
     const id = takeDrop(e);
     if (id) moveGuest(id, target);
   });
 }
+
+// ----- Dropping on the floor -----
+// A guest or empty chair dragged round its own rectangle with the mouse
+// lands where it's dropped: on a seat, at an end, or in a gap along a side.
+let floorDrop = null;
+const floorEl = document.getElementById("floor");
+floorEl.addEventListener("dragover", e => {
+  const item = mouseItem();
+  const from = item && seatOf(item);
+  if (!from || from.table.shape !== "rect") return;
+  floorDrop = findDrop(e.clientX, e.clientY, item);
+  if (!floorDrop) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+});
+floorEl.addEventListener("drop", e => {
+  const act = floorDrop;
+  floorDrop = null;
+  if (!act) return;
+  e.preventDefault();
+  draggingId = null;
+  draggingChair = null;
+  clearDropHighlights();
+  act();
+});
 
 // A row in the guest list: a line above or below it shows where the guest
 // will go, depending on which half of the row the pointer is over.
@@ -336,6 +371,9 @@ function touchDrag(node, item) {
         if (item.chair) startChairDrag(node);
         closeCard();
         closePicker();
+        // Typing somewhere (e.g. renaming)? Finish, so the keyboard closes.
+        const typing = document.activeElement;
+        if (typing && typing.matches("input, textarea, [contenteditable]")) typing.blur();
         scroller = requestAnimationFrame(scrollLoop);
       }
       last = { x: ev.clientX, y: ev.clientY };
@@ -393,18 +431,9 @@ function findDrop(x, y, item) {
   const onFloor = under.closest(".floor");
   const tableOf = node => node.closest(".table-wrap").dataset.table;
 
-  if (item.chair) { // an empty chair: to an end of its own table, or from an end back to the sides
-    const { tableId } = item.chair;
-    const slot = onFloor && nearestOnFloor(x, y, `.table-wrap[data-table="${tableId}"] .end-slot`);
-    if (slot) {
-      mark(slot, "drop-over");
-      return chairDrop(item.chair, { tableId, end: slot.dataset.end });
-    }
-    const wrap = under.closest(`.table-wrap[data-table="${tableId}"]`);
-    const action = wrap && chairDrop(item.chair, { tableId });
-    if (action) mark(wrap.querySelector(".surface"), "drop-over");
-    return action;
-  }
+  const from = seatOf(item);
+  const ownRect = onFloor && from && from.table.shape === "rect" ? from : null;
+  if (item.chair) return ownRect ? ownTableDrop(item, ownRect, x, y, under) || null : null;
 
   const id = item.guestId;
   const row = under.closest(".row[data-guest]");
@@ -414,9 +443,13 @@ function findDrop(x, y, item) {
     const tableId = groupTable(row.closest(".group"));
     return () => moveGuest(id, { tableId, anchorId: row.dataset.guest, after });
   }
+  if (ownRect) {
+    const act = ownTableDrop(item, ownRect, x, y, under);
+    if (act !== undefined) return act;
+  }
   // On the floor, seats are small under a finger, so the nearest one
   // within a short reach counts.
-  const spot = onFloor && nearestOnFloor(x, y, ".end-slot, .seat.open, .seat[data-guest], .label[data-guest]", id);
+  const spot = onFloor && nearestOnFloor(x, y, ".end-slot, .seat.open, .seat[data-guest], .label[data-guest]", n => n.dataset.guest === id);
   if (spot) {
     mark(spot, "drop-over");
     const tableId = tableOf(spot);
@@ -437,14 +470,89 @@ function findDrop(x, y, item) {
   return null;
 }
 
+// Dragging someone, or an empty chair, round their own rectangle. Returns
+// what dropping at x, y would do; null to do nothing; or undefined when
+// it's not on or by that table, so other tables can be tried.
+function ownTableDrop(item, { table, index }, x, y, under) {
+  const inTable = `.table-wrap[data-table="${table.id}"]`;
+  const parts = `${inTable} .end-slot, ${inTable} .seat, ${inTable} .label[data-guest]`;
+  const isSelf = node => item.chair
+    ? node.classList.contains("open") && Number(node.dataset.index) === index
+    : node.dataset.guest === item.guestId;
+  // Right on a seat, a name or an end spot; else in a gap along a side;
+  // else near a seat or end spot.
+  let spot = under.closest(parts);
+  if (spot && isSelf(spot)) return null;
+  if (!spot) {
+    const gap = sideGap(table, index, x, y);
+    if (gap === null) return null; // where it already is
+    if (gap) {
+      showGapMark(gap);
+      const dest = { row: gap.row, k: gap.k };
+      return item.chair
+        ? () => moveEmptyChair(table.id, index, dest)
+        : () => moveGuest(item.guestId, { tableId: table.id, gap: dest });
+    }
+    spot = nearestOnFloor(x, y, parts, isSelf);
+  }
+  if (!spot) return item.chair ? null : undefined;
+  spot.classList.add("drop-over");
+  if (spot.classList.contains("end-slot")) {
+    const end = spot.dataset.end;
+    return item.chair
+      ? () => moveEmptyChair(table.id, index, { end })
+      : () => moveGuest(item.guestId, { tableId: table.id, end });
+  }
+  if (spot.classList.contains("open")) {
+    const seat = Number(spot.dataset.index);
+    return item.chair
+      ? () => moveEmptyChair(table.id, index, { seat })
+      : () => moveGuest(item.guestId, { tableId: table.id, seatIndex: seat });
+  }
+  const at = spot.dataset.guest;
+  return item.chair
+    ? () => moveEmptyChair(table.id, index, { seat: table.seats.findIndex(g => g && g.id === at) })
+    : () => moveGuest(item.guestId, { tableId: table.id, at });
+}
+
+// Which gap along a rectangle's long sides x, y is in: { row, k, mark },
+// where k counts the seats to its left and mark is where to draw it.
+// null if that's where seat `index` already is; undefined if x, y isn't
+// along the sides.
+function sideGap(table, index, x, y) {
+  const surface = floorEl.querySelector(`.table-wrap[data-table="${table.id}"] .surface`);
+  if (!surface) return undefined;
+  const g = geometry(table), r = surface.getBoundingClientRect();
+  const scale = r.width / g.W;
+  const lx = (x - r.left - r.width / 2) / scale, ly = (y - r.top - r.height / 2) / scale;
+  if (Math.abs(lx) > g.W / 2 + 12 || Math.abs(ly) > g.H / 2 + GAP + 60) return undefined;
+  const row = ly < 0 ? "top" : "bottom";
+  const [start, end] = sideRange(table);
+  const t = Math.ceil((end - start) / 2);
+  const first = row === "top" ? start : start + t, count = row === "top" ? t : end - start - t;
+  const seats = Array.from({ length: count }, (_, n) => first + n);
+  const k = seats.filter(i => g.placed[i].x < lx).length;
+  const m = seats.indexOf(index);
+  if (m !== -1 && (k === m || k === m + 1)) return null;
+  const p = gapPoint(g.placed, seats, k, row);
+  return { row, k, wrap: surface.parentNode, mark: { left: g.cx + p.x, top: g.cy + (seats.length ? p.y : (row === "top" ? -1 : 1) * (g.H / 2 + GAP)) } };
+}
+
+// A short line in the gap where the seat will go.
+function showGapMark(gap) {
+  const line = el("div", "gap-mark");
+  Object.assign(line.style, { left: gap.mark.left + "px", top: gap.mark.top + "px" });
+  gap.wrap.append(line);
+}
+
 // The drop spot on the floor nearest the finger: one it's on, else the
-// closest within reach (seats can be tiny when zoomed out). Skips the
-// guest being dragged.
-function nearestOnFloor(x, y, selector, skipGuest) {
+// closest within reach (seats can be tiny when zoomed out). Leaves out
+// any node `skip` says to (the one being dragged).
+function nearestOnFloor(x, y, selector, skip) {
   const REACH = 22;
   let best = null, bestDist = REACH;
-  for (const node of document.querySelector(".floor").querySelectorAll(selector)) {
-    if (skipGuest && node.dataset.guest === skipGuest) continue;
+  for (const node of floorEl.querySelectorAll(selector)) {
+    if (skip && skip(node)) continue;
     const r = node.getBoundingClientRect();
     if (!r.width) continue; // hidden
     const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
@@ -471,6 +579,7 @@ function autoScrollList(y) {
 function clearDropHighlights() {
   document.querySelectorAll(".drop-over, .drop-before, .drop-after")
     .forEach(n => n.classList.remove("drop-over", "drop-before", "drop-after"));
+  document.querySelectorAll(".gap-mark").forEach(n => n.remove());
 }
 
 // ================= Notes on hover =================
