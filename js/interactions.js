@@ -676,7 +676,15 @@ function drawCard() {
 
   const foot = el("div", "card-foot");
   foot.append(
-    textButton("btn danger-text", "Remove guest", () => removeGuest(ui.cardGuestId)),
+    // Someone at a table goes back to the guest list, never deleted from here
+    found.table
+      ? textButton("btn", "Unseat", () => {
+        const id = ui.cardGuestId;
+        closeCard();
+        moveGuest(id, { tableId: null });
+        toast(`${guest.name} moved to the Guest list (unseated)`, { label: "Undo", run: () => store.undo() });
+      })
+      : textButton("btn danger-text", "Remove guest", () => { const id = ui.cardGuestId; closeCard(); unseatOrRemove(id); }),
     textButton("btn primary", "Done", () => closeCard()),
   );
 
