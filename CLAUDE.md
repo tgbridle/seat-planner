@@ -13,6 +13,12 @@ Tom works on this from three places, and the same rules apply in all of them:
 - **Start from the latest code.** Before changing anything, run `git pull origin main`. Tom moves
   between phone and laptop, so a session's copy may be behind. If the pull clashes with local
   changes, stop and tell Tom what's different rather than overwriting anything.
+- **Catch up on recent work.** Tom changes things from his phone as well as the laptop, so don't
+  rely on anything kept on one computer (such as Claude's local memory) to know what's been done.
+  After pulling, read the last 10 or so commits (`git log --oneline -10`). If the request builds
+  on recent work, also skim the newest entries on the Notion Build Notes page (step 6). Open items
+  and what's next live in the "Next" section of the Notion Seat Planner page (step 7); update it
+  when something there is done or a new open item comes up.
 - **Every change pushed to `main` gets a Notion log entry** (step 6), whatever it is and wherever
   the session runs: bug fixes, enhancements, tweaks Tom makes himself and asks you to commit,
   tests, docs, CLAUDE.md. One entry per request, however many commits it took. No exceptions,
