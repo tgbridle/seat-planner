@@ -31,6 +31,7 @@ server.listen(0, async () => {
   const failed = [];
   for (const file of files) {
     const start = Date.now();
+    const before = new Set(fs.readdirSync(ROOT));
     const { code, out } = await new Promise(resolve => {
       const child = spawn(process.execPath, [path.join(__dirname, file)], { env: { ...process.env, BASE_URL: base } });
       let out = '';
@@ -41,6 +42,9 @@ server.listen(0, async () => {
     const lines = out.split('\n');
     const pass = lines.filter(l => l.startsWith('PASS')).length;
     const fails = lines.filter(l => l.startsWith('FAIL'));
+    // Screenshots and other files belong in tests/output, not the project folder
+    const stray = fs.readdirSync(ROOT).filter(f => !before.has(f));
+    if (stray.length) fails.push(`FAIL left files in the project folder (save them in tests/output): ${stray.join(', ')}`);
     passed += pass;
     const crashed = code !== 0 && !fails.length;
     console.log(`${fails.length || crashed ? '✗' : '✓'} ${file}: ${pass} passed${fails.length ? `, ${fails.length} failed` : ''}${crashed ? ', crashed' : ''} (${((Date.now() - start) / 1000).toFixed(0)}s)`);

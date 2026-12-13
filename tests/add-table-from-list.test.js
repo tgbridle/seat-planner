@@ -19,7 +19,7 @@ const ok = (n, v) => console.log((v ? 'PASS ' : 'FAIL ') + n);
   ok('new table in view in the list', box.y >= 0 && box.y < 915);
   ok('highlighted', await g.evaluate(n => n.classList.contains('just-added')));
   ok('toast: ' + await p.locator('#toast').innerText().then(t => t.replace(/\n/g,' ')), (await p.locator('#toast').innerText()).includes(name + ' added'));
-  await p.screenshot({path:'addt-list.png'});
+  await p.screenshot({path:OUT+'addt-list.png'});
   // add a guest to it from the list still works
   await g.locator('.add-guest-row').tap(); await p.keyboard.type('Pat New'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   ok('add guest to new table from list', await p.evaluate(n => store.plan.tables.find(t=>t.name===n).seats.some(s=>s&&s.name==='Pat New'), name));
@@ -36,7 +36,7 @@ const ok = (n, v) => console.log((v ? 'PASS ' : 'FAIL ') + n);
   ok('new table is on screen on the plan', wb && wb.x > -wb.width && wb.x < 412 && wb.y > 0 && wb.y < 915);
   const overlap = await p.evaluate(() => { const r=[...document.querySelectorAll('.table-wrap .surface')].map(n=>n.getBoundingClientRect()); let o=0; for(let i=0;i<r.length;i++)for(let j=i+1;j<r.length;j++){const a=r[i],b=r[j]; if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)o++;} return o; });
   ok('no overlapping tables', overlap === 0);
-  await p.screenshot({path:'addt-plan.png'});
+  await p.screenshot({path:OUT+'addt-plan.png'});
   // plan tab's Add table still behaves as before
   await p.click('#addTable'); await p.waitForTimeout(300);
   ok('Add table on plan tab stays on plan', await p.evaluate(() => document.body.dataset.view) === 'plan');
