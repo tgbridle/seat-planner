@@ -25,8 +25,13 @@ Tom's go-ahead before building.
    frameworks or build steps. Enhancements must work on phones too (finger dragging, pull-up
    panel), and saved events, backups and share links made before the change must still open.
 3. **Test.** Confirm it in the browser on desktop and on the mobile preset (`resize_window`
-   preset `mobile`, then back to `desktop`). Check the console for errors. Re-check the areas the
-   change touches (drag and drop, autosave, undo/redo, phone panel) so nothing else breaks.
+   preset `mobile`, then back to `desktop`). Check the console for errors. Then run the automated
+   tests with `node tests/run.js` (all of them, before every push; `node tests/run.js import` runs
+   just the files matching "import"). Every one must pass. Add checks for the change to the most
+   fitting `tests/*.test.js` file, or a new one: a bug fix gets a check that fails without the fix.
+   Tests print `PASS`/`FAIL` lines, use `tests/common.js` for opening the app, phone and desktop
+   screens and finger or mouse drags, and save any screenshots to `tests/output/` (not in git).
+   For touch gestures, also test a near miss and a zoomed-out view, not just the exact centre.
 4. **Report the local link**: http://localhost:8080/app.html (plus a screenshot, since Tom may be
    away from the PC and can't open localhost from his phone).
 5. **Commit and push straight to `main`** (Tom's standing instruction: no branch or PR for these).
@@ -50,7 +55,8 @@ Tom's go-ahead before building.
 
 **In a cloud session** (no built-in browser, PC may be off): serve the folder with
 `python -m http.server 8080` and test with whatever headless browser is available (e.g. Playwright);
-if none, say what couldn't be tested. Skip the localhost link and give the live link once Pages
+if none, say what couldn't be tested. `node tests/run.js` starts its own server. Playwright is
+usually already installed there; don't `npm install` it again if `require('playwright')` works. Skip the localhost link and give the live link once Pages
 has redeployed. If the Notion connector isn't available, say so and include the log entry text in
 the reply so Tom can paste it.
 

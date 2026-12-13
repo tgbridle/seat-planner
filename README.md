@@ -69,3 +69,11 @@ The scripts load in that order, and each file uses what the files above it defin
 ## Run it locally
 
 Double-click `app.html` to open it in your browser. Importing a spreadsheet needs an internet connection.
+
+## Tests
+
+Automated browser tests (about 230 checks, on a phone-sized and a desktop screen) live in `tests/`.
+Run them all with `node tests/run.js`, or `npm test`. The first time on a computer, run
+`npm install` and `npx playwright install chromium`. The app itself still has no build step or
+dependencies; `package.json` is only for the tests.
+
