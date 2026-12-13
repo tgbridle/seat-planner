@@ -1,0 +1,337 @@
+{
+  "version": "f500238",
+  "label": "Seating preferences, notes, backups, sample wedding",
+  "expected": [
+    {
+      "eventName": "Kim and Lee",
+      "tables": [
+        {
+          "name": "Table 1",
+          "shape": "round",
+          "seats": [
+            "Kim Park",
+            "Lee Wong",
+            "Max Park",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {
+            "Kim Park": "Vegetarian"
+          },
+          "ends": null
+        },
+        {
+          "name": "Table 2",
+          "shape": "square",
+          "seats": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        }
+      ],
+      "unseated": [
+        "Nia Late"
+      ],
+      "unseatedNotes": {
+        "Nia Late": "Arrives after dinner\nNo nuts"
+      },
+      "venueCapacity": 120,
+      "rules": [
+        {
+          "type": "notNextTo",
+          "a": "Max Park",
+          "b": "Lee Wong"
+        },
+        {
+          "type": "sameTable",
+          "a": "Kim Park",
+          "b": "Nia Late"
+        }
+      ]
+    },
+    {
+      "eventName": "Birthday",
+      "tables": [
+        {
+          "name": "Table 1",
+          "shape": "round",
+          "seats": [
+            "Olu Party",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        }
+      ],
+      "unseated": [],
+      "unseatedNotes": {},
+      "venueCapacity": null,
+      "rules": []
+    }
+  ],
+  "localStorage": {
+    "seat-planner:account": "{\"events\":[{\"id\":\"6914dbb16ecf\",\"name\":\"Kim and Lee\",\"updatedAt\":1797180653567},{\"id\":\"4dbe0f7e55e4\",\"name\":\"Birthday\",\"updatedAt\":1797180653579}],\"currentEventId\":\"4dbe0f7e55e4\"}",
+    "seat-planner:event:6914dbb16ecf": "{\"eventName\":\"Kim and Lee\",\"tables\":[{\"id\":\"d150c05a9daa\",\"name\":\"Table 1\",\"shape\":\"round\",\"x\":264,\"y\":198,\"seats\":[{\"id\":\"7470b2b0b2ab\",\"name\":\"Kim Park\",\"note\":\"Vegetarian\"},{\"id\":\"d093a4c2d1ac\",\"name\":\"Lee Wong\"},{\"id\":\"29f554037ecb\",\"name\":\"Max Park\"},null,null,null,null,null]},{\"id\":\"82bc24ab32d8\",\"name\":\"Table 2\",\"shape\":\"square\",\"x\":814,\"y\":176,\"seats\":[null,null,null,null,null,null,null,null]}],\"unseated\":[{\"id\":\"9e6a48c67982\",\"name\":\"Nia Late\",\"note\":\"Arrives after dinner\\nNo nuts\"}],\"venueCapacity\":120,\"rules\":[{\"id\":\"98a9d07ec9cb\",\"type\":\"notNextTo\",\"a\":\"29f554037ecb\",\"b\":\"d093a4c2d1ac\"},{\"id\":\"9710dc8c55fc\",\"type\":\"sameTable\",\"a\":\"7470b2b0b2ab\",\"b\":\"9e6a48c67982\"}],\"nextGuest\":1,\"nextTable\":3}",
+    "seat-planner:event:4dbe0f7e55e4": "{\"eventName\":\"Birthday\",\"tables\":[{\"id\":\"43645bc76187\",\"name\":\"Table 1\",\"shape\":\"round\",\"x\":264,\"y\":198,\"seats\":[{\"id\":\"616cae309d8c\",\"name\":\"Olu Party\"},null,null,null,null,null,null,null]}],\"unseated\":[],\"venueCapacity\":null,\"rules\":[],\"nextGuest\":1,\"nextTable\":2}"
+  },
+  "shareLink": "#share=1.VYyxCsJAEAV_5Xj1K26PEOP9gqdYCBbHFqsuEtQEJIIg_rsgppDphmFeGJCx6m_BhlMo7iAm5Fqxs8PVg4CJqW0oy471G27tfgFR3MN-HM4g1vb82TijynmRQGEnDWXRskb-oarEA7li01soNjmUOCJLiu8P",
+  "backup": {
+    "app": "seat-planner",
+    "version": 1,
+    "savedAt": "2026-12-13T16:50:54.132Z",
+    "events": [
+      {
+        "eventName": "Birthday",
+        "tables": [
+          {
+            "id": "43645bc76187",
+            "name": "Table 1",
+            "shape": "round",
+            "x": 264,
+            "y": 198,
+            "seats": [
+              {
+                "id": "616cae309d8c",
+                "name": "Olu Party"
+              },
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        ],
+        "unseated": [],
+        "venueCapacity": null,
+        "rules": [],
+        "nextGuest": 2,
+        "nextTable": 2
+      },
+      {
+        "eventName": "Kim and Lee",
+        "tables": [
+          {
+            "id": "d150c05a9daa",
+            "name": "Table 1",
+            "shape": "round",
+            "x": 264,
+            "y": 198,
+            "seats": [
+              {
+                "id": "7470b2b0b2ab",
+                "name": "Kim Park",
+                "note": "Vegetarian"
+              },
+              {
+                "id": "d093a4c2d1ac",
+                "name": "Lee Wong"
+              },
+              {
+                "id": "29f554037ecb",
+                "name": "Max Park"
+              },
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "id": "82bc24ab32d8",
+            "name": "Table 2",
+            "shape": "square",
+            "x": 814,
+            "y": 176,
+            "seats": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        ],
+        "unseated": [
+          {
+            "id": "9e6a48c67982",
+            "name": "Nia Late",
+            "note": "Arrives after dinner\nNo nuts"
+          }
+        ],
+        "venueCapacity": 120,
+        "rules": [
+          {
+            "id": "516a811015d8",
+            "type": "notNextTo",
+            "a": "29f554037ecb",
+            "b": "d093a4c2d1ac"
+          },
+          {
+            "id": "a16dbe63e7af",
+            "type": "sameTable",
+            "a": "7470b2b0b2ab",
+            "b": "9e6a48c67982"
+          }
+        ],
+        "nextGuest": 5,
+        "nextTable": 3
+      }
+    ]
+  },
+  "sample": {
+    "eventName": "Emma & James's Wedding (sample)",
+    "tables": [
+      {
+        "name": "Top Table",
+        "shape": "rect",
+        "seats": [
+          "Emma Clarke",
+          "James Okafor",
+          "Priya Shah",
+          "Tom Reid",
+          "Linda Clarke",
+          "Samuel Okafor"
+        ],
+        "notes": {
+          "Priya Shah": "Maid of honour. Vegetarian."
+        },
+        "ends": null
+      },
+      {
+        "name": "Family",
+        "shape": "round",
+        "seats": [
+          "Peter Clarke",
+          "Ruth Clarke",
+          "Grace Okafor",
+          "Daniel Okafor",
+          "Nana Adwoa",
+          "Chloe Clarke",
+          "Ben Clarke",
+          null
+        ],
+        "notes": {
+          "Nana Adwoa": "Uses a wheelchair: seat near the door, at the end."
+        },
+        "ends": null
+      },
+      {
+        "name": "Uni Friends",
+        "shape": "round",
+        "seats": [
+          "Leo Martin",
+          "Hannah Wu",
+          "Josh Patel",
+          "Sophie Green",
+          "Ollie Brooks",
+          "Zara Ali",
+          "Ethan Price",
+          "Maya Lewis"
+        ],
+        "notes": {
+          "Hannah Wu": "Nut allergy"
+        },
+        "ends": null
+      },
+      {
+        "name": "Work",
+        "shape": "round",
+        "seats": [
+          "Rachel Kim",
+          "Mark Evans",
+          "Aisha Bello",
+          "Chris Doyle",
+          "Fiona Grant",
+          "Sam Turner",
+          null,
+          null
+        ],
+        "notes": {},
+        "ends": null
+      },
+      {
+        "name": "Neighbours",
+        "shape": "round",
+        "seats": [
+          "Mia Rossi",
+          "Dev Sharma",
+          "Kate Murphy",
+          "Joe Murphy",
+          "Lucy Hall",
+          null,
+          null,
+          null
+        ],
+        "notes": {},
+        "ends": null
+      }
+    ],
+    "unseated": [
+      "Uncle Frank",
+      "Ava Thompson",
+      "Noah Thompson",
+      "Isla Byrne"
+    ],
+    "unseatedNotes": {
+      "Uncle Frank": "Confirm whether he's bringing a plus one."
+    },
+    "venueCapacity": 50,
+    "rules": [
+      {
+        "type": "nextTo",
+        "a": "Emma Clarke",
+        "b": "James Okafor"
+      },
+      {
+        "type": "sameTable",
+        "a": "Grace Okafor",
+        "b": "Daniel Okafor"
+      },
+      {
+        "type": "differentTable",
+        "a": "Peter Clarke",
+        "b": "Ruth Clarke"
+      },
+      {
+        "type": "sameTable",
+        "a": "Leo Martin",
+        "b": "Mia Rossi"
+      },
+      {
+        "type": "notNextTo",
+        "a": "Mark Evans",
+        "b": "Rachel Kim"
+      },
+      {
+        "type": "sameTable",
+        "a": "Ava Thompson",
+        "b": "Noah Thompson"
+      }
+    ]
+  },
+  "sampleSave": "{\"eventName\":\"Emma & James's Wedding (sample)\",\"tables\":[{\"id\":\"a4361b36f5f7\",\"name\":\"Top Table\",\"shape\":\"rect\",\"x\":154,\"y\":132,\"seats\":[{\"id\":\"99e23dd664d1\",\"name\":\"Emma Clarke\"},{\"id\":\"bbe5b6dc610b\",\"name\":\"James Okafor\"},{\"id\":\"2fd608190bee\",\"name\":\"Priya Shah\",\"note\":\"Maid of honour. Vegetarian.\"},{\"id\":\"c3bb8fe03f19\",\"name\":\"Tom Reid\"},{\"id\":\"0f1fddc3679b\",\"name\":\"Linda Clarke\"},{\"id\":\"7f77dbeb3f6f\",\"name\":\"Samuel Okafor\"}]},{\"id\":\"0efe62857648\",\"name\":\"Family\",\"shape\":\"round\",\"x\":616,\"y\":198,\"seats\":[{\"id\":\"7999fd35fe0a\",\"name\":\"Peter Clarke\"},{\"id\":\"245890f6bac5\",\"name\":\"Ruth Clarke\"},{\"id\":\"de40731376b6\",\"name\":\"Grace Okafor\"},{\"id\":\"59c6b5c4ea41\",\"name\":\"Daniel Okafor\"},{\"id\":\"0c82e0188790\",\"name\":\"Nana Adwoa\",\"note\":\"Uses a wheelchair: seat near the door, at the end.\"},{\"id\":\"061328c2fe0f\",\"name\":\"Chloe Clarke\"},{\"id\":\"168586ae8c35\",\"name\":\"Ben Clarke\"},null]},{\"id\":\"2b960e7d73ec\",\"name\":\"Uni Friends\",\"shape\":\"round\",\"x\":264,\"y\":682,\"seats\":[{\"id\":\"40dd29026170\",\"name\":\"Leo Martin\"},{\"id\":\"ca8742450c1f\",\"name\":\"Hannah Wu\",\"note\":\"Nut allergy\"},{\"id\":\"7a5f64b707a7\",\"name\":\"Josh Patel\"},{\"id\":\"7df796627c7f\",\"name\":\"Sophie Green\"},{\"id\":\"363c8cdbe0d3\",\"name\":\"Ollie Brooks\"},{\"id\":\"f87822154df6\",\"name\":\"Zara Ali\"},{\"id\":\"089062b35322\",\"name\":\"Ethan Price\"},{\"id\":\"3313f1c6c655\",\"name\":\"Maya Lewis\"}]},{\"id\":\"75010143b65c\",\"name\":\"Work\",\"shape\":\"round\",\"x\":836,\"y\":682,\"seats\":[{\"id\":\"9f371d9a8e58\",\"name\":\"Rachel Kim\"},{\"id\":\"753db6162b47\",\"name\":\"Mark Evans\"},{\"id\":\"2f61f1e96195\",\"name\":\"Aisha Bello\"},{\"id\":\"abfb01c98be9\",\"name\":\"Chris Doyle\"},{\"id\":\"73ae26e9f159\",\"name\":\"Fiona Grant\"},{\"id\":\"b6c88c82d75e\",\"name\":\"Sam Turner\"},null,null]},{\"id\":\"4dd4d02a0ba4\",\"name\":\"Neighbours\",\"shape\":\"round\",\"x\":264,\"y\":1166,\"seats\":[{\"id\":\"b122254134d4\",\"name\":\"Mia Rossi\"},{\"id\":\"81dfc4dcfc17\",\"name\":\"Dev Sharma\"},{\"id\":\"3d8c94bb6dfd\",\"name\":\"Kate Murphy\"},{\"id\":\"2c93749689c4\",\"name\":\"Joe Murphy\"},{\"id\":\"a0375188a079\",\"name\":\"Lucy Hall\"},null,null,null]}],\"unseated\":[{\"id\":\"741458bb20fe\",\"name\":\"Uncle Frank\",\"note\":\"Confirm whether he's bringing a plus one.\"},{\"id\":\"fb6f7b24a428\",\"name\":\"Ava Thompson\"},{\"id\":\"abbd311c33aa\",\"name\":\"Noah Thompson\"},{\"id\":\"2e0f9f5e832a\",\"name\":\"Isla Byrne\"}],\"venueCapacity\":50,\"rules\":[{\"id\":\"9e58d6fbb7dd\",\"type\":\"nextTo\",\"a\":\"99e23dd664d1\",\"b\":\"bbe5b6dc610b\"},{\"id\":\"440c6040ae5a\",\"type\":\"sameTable\",\"a\":\"de40731376b6\",\"b\":\"59c6b5c4ea41\"},{\"id\":\"9d27410128e7\",\"type\":\"differentTable\",\"a\":\"7999fd35fe0a\",\"b\":\"245890f6bac5\"},{\"id\":\"9548234f5a30\",\"type\":\"sameTable\",\"a\":\"40dd29026170\",\"b\":\"b122254134d4\"},{\"id\":\"62bd87a6c809\",\"type\":\"notNextTo\",\"a\":\"753db6162b47\",\"b\":\"9f371d9a8e58\"},{\"id\":\"3f555913e17d\",\"type\":\"sameTable\",\"a\":\"fb6f7b24a428\",\"b\":\"abbd311c33aa\"}],\"nextGuest\":37,\"nextTable\":6}"
+}

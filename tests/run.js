@@ -3,27 +3,12 @@
 //                     node tests/run.js import   (only files matching "import")
 // Needs Playwright (npm install, then npx playwright install chromium).
 // Screenshots the tests take go in tests/output (not saved to git).
-const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { serve, ROOT } = require('./common');
 
-const ROOT = path.join(__dirname, '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
-
-// A tiny local web server for the app, on a free port
-const server = http.createServer((req, res) => {
-  const file = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
-  if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-    res.end(data);
-  });
-});
-
-server.listen(0, async () => {
-  const base = `http://localhost:${server.address().port}`;
+serve().then(async ({ server, base }) => {
   fs.mkdirSync(path.join(__dirname, 'output'), { recursive: true });
   const only = process.argv[2] || '';
   const files = fs.readdirSync(__dirname).filter(f => f.endsWith('.test.js') && f.includes(only)).sort();

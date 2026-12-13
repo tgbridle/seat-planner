@@ -60,7 +60,18 @@ Tom's go-ahead before building.
    - Tests print `PASS`/`FAIL` lines. They use `tests/common.js` to open the app, switch between
      phone and desktop screens, and drag with a finger or the mouse. Screenshots go in
      `tests/output/`, which isn't saved to git.
+   - Rules that don't need a screen (seating moves, preferences, import parsing, share links,
+     checking saved plans) are tested in `tests/logic.test.js`, which loads the app's own files
+     into Node via `tests/app-logic.js` and runs in about a second. Prefer it for logic.
    - For touch gestures, also test a near miss and a zoomed-out view, not just the exact centre.
+   - **Changing how plans are saved, shared or backed up:** `tests/old-saves.test.js` checks that
+     plans from every earlier version still open, using the files in `tests/fixtures/old-saves`.
+     Before changing the format, add the current version to `VERSIONS` in
+     `tests/fixtures/capture-old-saves.js` and run `node tests/fixtures/capture-old-saves.js <commit>`
+     to capture it, so it's protected from then on.
+   - **Changes that shouldn't alter how anything looks** (tidying or moving code): run
+     `node tests/screens.js save` before starting and `node tests/screens.js compare` after. It
+     compares 35 screens on phone and desktop pixel by pixel; every one must be the same.
 4. **Show it.** Give the local link where Tom can open it (desktop sessions:
    http://localhost:8080/app.html), plus screenshots, since he may be away from the PC.
 5. **Commit and push straight to `main`** (Tom's standing instruction: no branch or PR for these).

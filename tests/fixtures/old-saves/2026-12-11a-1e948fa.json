@@ -1,0 +1,305 @@
+{
+  "version": "1e948fa",
+  "label": "Last version before end seats",
+  "expected": [
+    {
+      "eventName": "Pat and Quinn",
+      "tables": [
+        {
+          "name": "Table 1",
+          "shape": "rect",
+          "seats": [
+            "Pat Reed",
+            null,
+            null,
+            null,
+            "Quinn Ross",
+            null,
+            null,
+            null
+          ],
+          "notes": {
+            "Quinn Ross": "Wheelchair access"
+          },
+          "ends": null
+        },
+        {
+          "name": "Table 2",
+          "shape": "round",
+          "seats": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        },
+        {
+          "name": "Table 3",
+          "shape": "round",
+          "seats": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        }
+      ],
+      "unseated": [
+        "Ray Solo"
+      ],
+      "unseatedNotes": {},
+      "venueCapacity": null,
+      "rules": [
+        {
+          "type": "nextTo",
+          "a": "Pat Reed",
+          "b": "Quinn Ross"
+        }
+      ]
+    }
+  ],
+  "localStorage": {
+    "seat-planner:account": "{\"events\":[{\"id\":\"0cf89e142725\",\"name\":\"Pat and Quinn\",\"updatedAt\":1797180658927}],\"currentEventId\":\"0cf89e142725\"}",
+    "seat-planner:event:0cf89e142725": "{\"eventName\":\"Pat and Quinn\",\"tables\":[{\"id\":\"2db74c66de8b\",\"name\":\"Table 1\",\"shape\":\"rect\",\"x\":220,\"y\":154,\"seats\":[{\"id\":\"738fd49906e5\",\"name\":\"Pat Reed\"},null,null,null,{\"id\":\"ada18ec3982a\",\"name\":\"Quinn Ross\",\"note\":\"Wheelchair access\"},null,null,null]},{\"id\":\"c372216049b9\",\"name\":\"Table 2\",\"shape\":\"round\",\"x\":770,\"y\":242,\"seats\":[null,null,null,null,null,null,null,null,null,null]},{\"id\":\"b1acbef42a68\",\"name\":\"Table 3\",\"shape\":\"round\",\"x\":1364,\"y\":242,\"seats\":[null,null,null,null,null,null,null,null,null,null]}],\"unseated\":[{\"id\":\"b05dfa9cfc73\",\"name\":\"Ray Solo\"}],\"venueCapacity\":null,\"rules\":[{\"id\":\"1bef6ef10c60\",\"type\":\"nextTo\",\"a\":\"738fd49906e5\",\"b\":\"ada18ec3982a\"}],\"nextGuest\":1,\"nextTable\":4}"
+  },
+  "shareLink": "#share=1.fYuxCsIwGAZfJXzzNyR_o4U8hVa3kCHaDEJIhjaDiO8uKQqCILcddw8UOBziqmKZ1bHdSgGxwnmPc7zkpAyoKaJpdpZ-S6eU5m472B411WV5qxD4eQUUjqOmWKHX_OGrHXprhr39EweiwXlM8a5ONVcE4gpXWs7PFw",
+  "backup": {
+    "app": "seat-planner",
+    "version": 1,
+    "savedAt": "2026-12-13T16:50:59.455Z",
+    "events": [
+      {
+        "eventName": "Pat and Quinn",
+        "tables": [
+          {
+            "id": "2db74c66de8b",
+            "name": "Table 1",
+            "shape": "rect",
+            "x": 220,
+            "y": 154,
+            "seats": [
+              {
+                "id": "738fd49906e5",
+                "name": "Pat Reed"
+              },
+              null,
+              null,
+              null,
+              {
+                "id": "ada18ec3982a",
+                "name": "Quinn Ross",
+                "note": "Wheelchair access"
+              },
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "id": "c372216049b9",
+            "name": "Table 2",
+            "shape": "round",
+            "x": 770,
+            "y": 242,
+            "seats": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "id": "b1acbef42a68",
+            "name": "Table 3",
+            "shape": "round",
+            "x": 1364,
+            "y": 242,
+            "seats": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        ],
+        "unseated": [
+          {
+            "id": "b05dfa9cfc73",
+            "name": "Ray Solo"
+          }
+        ],
+        "venueCapacity": null,
+        "rules": [
+          {
+            "id": "1bef6ef10c60",
+            "type": "nextTo",
+            "a": "738fd49906e5",
+            "b": "ada18ec3982a"
+          }
+        ],
+        "nextGuest": 1,
+        "nextTable": 4
+      }
+    ]
+  },
+  "sample": {
+    "eventName": "Emma & James's Wedding (sample)",
+    "tables": [
+      {
+        "name": "Top Table",
+        "shape": "rect",
+        "seats": [
+          "Emma Clarke",
+          "James Okafor",
+          "Priya Shah",
+          "Tom Reid",
+          "Linda Clarke",
+          "Samuel Okafor"
+        ],
+        "notes": {
+          "Priya Shah": "Maid of honour. Vegetarian."
+        },
+        "ends": null
+      },
+      {
+        "name": "Family",
+        "shape": "round",
+        "seats": [
+          "Peter Clarke",
+          "Ruth Clarke",
+          "Grace Okafor",
+          "Daniel Okafor",
+          "Nana Adwoa",
+          "Chloe Clarke",
+          "Ben Clarke",
+          null
+        ],
+        "notes": {
+          "Nana Adwoa": "Uses a wheelchair: seat near the door, at the end."
+        },
+        "ends": null
+      },
+      {
+        "name": "Uni Friends",
+        "shape": "round",
+        "seats": [
+          "Leo Martin",
+          "Hannah Wu",
+          "Josh Patel",
+          "Sophie Green",
+          "Ollie Brooks",
+          "Zara Ali",
+          "Ethan Price",
+          "Maya Lewis"
+        ],
+        "notes": {
+          "Hannah Wu": "Nut allergy"
+        },
+        "ends": null
+      },
+      {
+        "name": "Work",
+        "shape": "round",
+        "seats": [
+          "Rachel Kim",
+          "Mark Evans",
+          "Aisha Bello",
+          "Chris Doyle",
+          "Fiona Grant",
+          "Sam Turner",
+          null,
+          null
+        ],
+        "notes": {},
+        "ends": null
+      },
+      {
+        "name": "Neighbours",
+        "shape": "round",
+        "seats": [
+          "Mia Rossi",
+          "Dev Sharma",
+          "Kate Murphy",
+          "Joe Murphy",
+          "Lucy Hall",
+          null,
+          null,
+          null
+        ],
+        "notes": {},
+        "ends": null
+      }
+    ],
+    "unseated": [
+      "Uncle Frank",
+      "Ava Thompson",
+      "Noah Thompson",
+      "Isla Byrne"
+    ],
+    "unseatedNotes": {
+      "Uncle Frank": "Confirm whether he's bringing a plus one."
+    },
+    "venueCapacity": 50,
+    "rules": [
+      {
+        "type": "nextTo",
+        "a": "Emma Clarke",
+        "b": "James Okafor"
+      },
+      {
+        "type": "sameTable",
+        "a": "Grace Okafor",
+        "b": "Daniel Okafor"
+      },
+      {
+        "type": "nextTo",
+        "a": "Rachel Kim",
+        "b": "Mark Evans"
+      },
+      {
+        "type": "differentTable",
+        "a": "Leo Martin",
+        "b": "Kate Murphy"
+      },
+      {
+        "type": "differentTable",
+        "a": "Peter Clarke",
+        "b": "Ruth Clarke"
+      },
+      {
+        "type": "sameTable",
+        "a": "Ava Thompson",
+        "b": "Noah Thompson"
+      }
+    ]
+  },
+  "sampleSave": "{\"eventName\":\"Emma & James's Wedding (sample)\",\"tables\":[{\"id\":\"f71063848573\",\"name\":\"Top Table\",\"shape\":\"rect\",\"x\":154,\"y\":154,\"seats\":[{\"id\":\"e5138f32a189\",\"name\":\"Emma Clarke\"},{\"id\":\"0aff17918b49\",\"name\":\"James Okafor\"},{\"id\":\"6f6ab0e6ff1a\",\"name\":\"Priya Shah\",\"note\":\"Maid of honour. Vegetarian.\"},{\"id\":\"9982f83496b5\",\"name\":\"Tom Reid\"},{\"id\":\"277a90a2c37f\",\"name\":\"Linda Clarke\"},{\"id\":\"fa713418fa92\",\"name\":\"Samuel Okafor\"}]},{\"id\":\"dbd51dbe3079\",\"name\":\"Family\",\"shape\":\"round\",\"x\":616,\"y\":220,\"seats\":[{\"id\":\"4b85423763ce\",\"name\":\"Peter Clarke\"},{\"id\":\"e9a70e170529\",\"name\":\"Ruth Clarke\"},{\"id\":\"dbc07a24d021\",\"name\":\"Grace Okafor\"},{\"id\":\"4fc63ae8c334\",\"name\":\"Daniel Okafor\"},{\"id\":\"e60026246153\",\"name\":\"Nana Adwoa\",\"note\":\"Uses a wheelchair: seat near the door, at the end.\"},{\"id\":\"4cafa7149d15\",\"name\":\"Chloe Clarke\"},{\"id\":\"7b434c138d8f\",\"name\":\"Ben Clarke\"},null]},{\"id\":\"4a518cc9f7d5\",\"name\":\"Uni Friends\",\"shape\":\"round\",\"x\":264,\"y\":726,\"seats\":[{\"id\":\"8352e9f54359\",\"name\":\"Leo Martin\"},{\"id\":\"e73be108f467\",\"name\":\"Hannah Wu\",\"note\":\"Nut allergy\"},{\"id\":\"30106e7cf6ab\",\"name\":\"Josh Patel\"},{\"id\":\"2c2230b30225\",\"name\":\"Sophie Green\"},{\"id\":\"38b81ca5f55c\",\"name\":\"Ollie Brooks\"},{\"id\":\"810627a0a9d4\",\"name\":\"Zara Ali\"},{\"id\":\"22b0d6dc35d0\",\"name\":\"Ethan Price\"},{\"id\":\"f499b0d31221\",\"name\":\"Maya Lewis\"}]},{\"id\":\"90a09f56ef8c\",\"name\":\"Work\",\"shape\":\"round\",\"x\":836,\"y\":726,\"seats\":[{\"id\":\"601339a7cd49\",\"name\":\"Rachel Kim\"},{\"id\":\"37d9ff6f4207\",\"name\":\"Mark Evans\"},{\"id\":\"7c6d1544ce8e\",\"name\":\"Aisha Bello\"},{\"id\":\"c58ccdc1e2f3\",\"name\":\"Chris Doyle\"},{\"id\":\"7506f0f88db0\",\"name\":\"Fiona Grant\"},{\"id\":\"5c508f1b6ec6\",\"name\":\"Sam Turner\"},null,null]},{\"id\":\"e789abbf76d9\",\"name\":\"Neighbours\",\"shape\":\"round\",\"x\":264,\"y\":1232,\"seats\":[{\"id\":\"099c7efd2a6f\",\"name\":\"Mia Rossi\"},{\"id\":\"ccbae4c709c3\",\"name\":\"Dev Sharma\"},{\"id\":\"a54c5314be63\",\"name\":\"Kate Murphy\"},{\"id\":\"c99c8deef68b\",\"name\":\"Joe Murphy\"},{\"id\":\"9e9983920f9d\",\"name\":\"Lucy Hall\"},null,null,null]}],\"unseated\":[{\"id\":\"505f7599520d\",\"name\":\"Uncle Frank\",\"note\":\"Confirm whether he's bringing a plus one.\"},{\"id\":\"ff1c7e5e9a44\",\"name\":\"Ava Thompson\"},{\"id\":\"0cd518be9490\",\"name\":\"Noah Thompson\"},{\"id\":\"1a1585a43a9b\",\"name\":\"Isla Byrne\"}],\"venueCapacity\":50,\"rules\":[{\"id\":\"936b55011d83\",\"type\":\"nextTo\",\"a\":\"e5138f32a189\",\"b\":\"0aff17918b49\"},{\"id\":\"8642f2ae9ff4\",\"type\":\"sameTable\",\"a\":\"dbc07a24d021\",\"b\":\"4fc63ae8c334\"},{\"id\":\"4b990d3fc068\",\"type\":\"nextTo\",\"a\":\"601339a7cd49\",\"b\":\"37d9ff6f4207\"},{\"id\":\"d3f3da9b5c3d\",\"type\":\"differentTable\",\"a\":\"8352e9f54359\",\"b\":\"a54c5314be63\"},{\"id\":\"a8af15bd5a7a\",\"type\":\"differentTable\",\"a\":\"4b85423763ce\",\"b\":\"e9a70e170529\"},{\"id\":\"150834802c3c\",\"type\":\"sameTable\",\"a\":\"ff1c7e5e9a44\",\"b\":\"0cd518be9490\"}],\"nextGuest\":37,\"nextTable\":6}"
+}

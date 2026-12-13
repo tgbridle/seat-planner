@@ -1,0 +1,221 @@
+{
+  "version": "fd719a3",
+  "label": "End seats on rectangular tables",
+  "expected": [
+    {
+      "eventName": "Sam and Tess",
+      "tables": [
+        {
+          "name": "Table 1",
+          "shape": "rect",
+          "seats": [
+            "Sam Hill",
+            null,
+            null,
+            "Uma Vale",
+            null,
+            null,
+            null,
+            "Tess Hill"
+          ],
+          "notes": {
+            "Uma Vale": "Plus one TBC"
+          },
+          "ends": {
+            "left": true,
+            "right": true
+          }
+        }
+      ],
+      "unseated": [],
+      "unseatedNotes": {},
+      "venueCapacity": null,
+      "rules": []
+    }
+  ],
+  "localStorage": {
+    "seat-planner:account": "{\"events\":[{\"id\":\"162d920a382f\",\"name\":\"Sam and Tess\",\"updatedAt\":1797180664163}],\"currentEventId\":\"162d920a382f\"}",
+    "seat-planner:event:162d920a382f": "{\"eventName\":\"Sam and Tess\",\"tables\":[{\"id\":\"3dc1447ca0d4\",\"name\":\"Table 1\",\"shape\":\"rect\",\"x\":220,\"y\":154,\"seats\":[{\"id\":\"b09770cc65f6\",\"name\":\"Sam Hill\"},null,null,{\"id\":\"2737e850cb1b\",\"name\":\"Uma Vale\",\"note\":\"Plus one TBC\"},null,null,null,{\"id\":\"5e1ac36a7e1d\",\"name\":\"Tess Hill\"}],\"ends\":{\"left\":true,\"right\":true}}],\"unseated\":[],\"venueCapacity\":null,\"rules\":[],\"nextGuest\":1,\"nextTable\":2}"
+  },
+  "shareLink": "#share=1.JYwrDoAwEAWv0jz9RPmZngDPxzQVC1SQLDVQRbg7KciZTOZGgsMgh5G0mTGeJ4gLznuMsmg0FWhZ15ZV19J_Zb-rFmuJ6RAzi8YfLVEOfxDYhEBkOB-IFS5l1ecF",
+  "backup": {
+    "app": "seat-planner",
+    "version": 1,
+    "savedAt": "2026-12-13T16:51:04.684Z",
+    "events": [
+      {
+        "eventName": "Sam and Tess",
+        "tables": [
+          {
+            "id": "3dc1447ca0d4",
+            "name": "Table 1",
+            "shape": "rect",
+            "x": 220,
+            "y": 154,
+            "seats": [
+              {
+                "id": "b09770cc65f6",
+                "name": "Sam Hill"
+              },
+              null,
+              null,
+              {
+                "id": "2737e850cb1b",
+                "name": "Uma Vale",
+                "note": "Plus one TBC"
+              },
+              null,
+              null,
+              null,
+              {
+                "id": "5e1ac36a7e1d",
+                "name": "Tess Hill"
+              }
+            ],
+            "ends": {
+              "left": true,
+              "right": true
+            }
+          }
+        ],
+        "unseated": [],
+        "venueCapacity": null,
+        "rules": [],
+        "nextGuest": 1,
+        "nextTable": 2
+      }
+    ]
+  },
+  "sample": {
+    "eventName": "Emma & James's Wedding (sample)",
+    "tables": [
+      {
+        "name": "Top Table",
+        "shape": "rect",
+        "seats": [
+          "Emma Clarke",
+          "James Okafor",
+          "Priya Shah",
+          "Tom Reid",
+          "Linda Clarke",
+          "Samuel Okafor"
+        ],
+        "notes": {
+          "Priya Shah": "Maid of honour. Vegetarian."
+        },
+        "ends": null
+      },
+      {
+        "name": "Family",
+        "shape": "round",
+        "seats": [
+          "Peter Clarke",
+          "Ruth Clarke",
+          "Grace Okafor",
+          "Daniel Okafor",
+          "Nana Adwoa",
+          "Chloe Clarke",
+          "Ben Clarke",
+          null
+        ],
+        "notes": {
+          "Nana Adwoa": "Uses a wheelchair: seat near the door, at the end."
+        },
+        "ends": null
+      },
+      {
+        "name": "Uni Friends",
+        "shape": "round",
+        "seats": [
+          "Leo Martin",
+          "Hannah Wu",
+          "Josh Patel",
+          "Sophie Green",
+          "Ollie Brooks",
+          "Zara Ali",
+          "Ethan Price",
+          "Maya Lewis"
+        ],
+        "notes": {
+          "Hannah Wu": "Nut allergy"
+        },
+        "ends": null
+      },
+      {
+        "name": "Work",
+        "shape": "round",
+        "seats": [
+          "Rachel Kim",
+          "Mark Evans",
+          "Aisha Bello",
+          "Chris Doyle",
+          "Fiona Grant",
+          "Sam Turner",
+          null,
+          null
+        ],
+        "notes": {},
+        "ends": null
+      },
+      {
+        "name": "Neighbours",
+        "shape": "round",
+        "seats": [
+          "Mia Rossi",
+          "Dev Sharma",
+          "Kate Murphy",
+          "Joe Murphy",
+          "Lucy Hall",
+          null,
+          null,
+          null
+        ],
+        "notes": {},
+        "ends": null
+      }
+    ],
+    "unseated": [
+      "Uncle Frank",
+      "Ava Thompson",
+      "Noah Thompson",
+      "Isla Byrne"
+    ],
+    "unseatedNotes": {
+      "Uncle Frank": "Confirm whether he's bringing a plus one."
+    },
+    "venueCapacity": 50,
+    "rules": [
+      {
+        "type": "nextTo",
+        "a": "Emma Clarke",
+        "b": "James Okafor"
+      },
+      {
+        "type": "sameTable",
+        "a": "Grace Okafor",
+        "b": "Daniel Okafor"
+      },
+      {
+        "type": "nextTo",
+        "a": "Rachel Kim",
+        "b": "Mark Evans"
+      },
+      {
+        "type": "differentTable",
+        "a": "Leo Martin",
+        "b": "Kate Murphy"
+      },
+      {
+        "type": "differentTable",
+        "a": "Peter Clarke",
+        "b": "Ruth Clarke"
+      },
+      {
+        "type": "sameTable",
+        "a": "Ava Thompson",
+        "b": "Noah Thompson"
+      }
+    ]
+  },
+  "sampleSave": "{\"eventName\":\"Emma & James's Wedding (sample)\",\"tables\":[{\"id\":\"f9fb63a971e0\",\"name\":\"Top Table\",\"shape\":\"rect\",\"x\":154,\"y\":154,\"seats\":[{\"id\":\"35a90957f5e1\",\"name\":\"Emma Clarke\"},{\"id\":\"ec4be05b75d7\",\"name\":\"James Okafor\"},{\"id\":\"ff725dfd50a5\",\"name\":\"Priya Shah\",\"note\":\"Maid of honour. Vegetarian.\"},{\"id\":\"629ccf429645\",\"name\":\"Tom Reid\"},{\"id\":\"48f2d2f1cbf8\",\"name\":\"Linda Clarke\"},{\"id\":\"761f6257fda9\",\"name\":\"Samuel Okafor\"}]},{\"id\":\"65e18d8dba53\",\"name\":\"Family\",\"shape\":\"round\",\"x\":616,\"y\":220,\"seats\":[{\"id\":\"7715fe389eb8\",\"name\":\"Peter Clarke\"},{\"id\":\"a4db08627e0b\",\"name\":\"Ruth Clarke\"},{\"id\":\"34f5166d33f2\",\"name\":\"Grace Okafor\"},{\"id\":\"483382e59168\",\"name\":\"Daniel Okafor\"},{\"id\":\"af47da314b24\",\"name\":\"Nana Adwoa\",\"note\":\"Uses a wheelchair: seat near the door, at the end.\"},{\"id\":\"ae49d85c8729\",\"name\":\"Chloe Clarke\"},{\"id\":\"d58a288a915f\",\"name\":\"Ben Clarke\"},null]},{\"id\":\"c9ab2372cdd8\",\"name\":\"Uni Friends\",\"shape\":\"round\",\"x\":264,\"y\":726,\"seats\":[{\"id\":\"e8f33eb703e6\",\"name\":\"Leo Martin\"},{\"id\":\"02326fa6bf6d\",\"name\":\"Hannah Wu\",\"note\":\"Nut allergy\"},{\"id\":\"0ba92221cb1d\",\"name\":\"Josh Patel\"},{\"id\":\"23fcf2863ba2\",\"name\":\"Sophie Green\"},{\"id\":\"48f14176203f\",\"name\":\"Ollie Brooks\"},{\"id\":\"543d53a3136f\",\"name\":\"Zara Ali\"},{\"id\":\"b856250ee244\",\"name\":\"Ethan Price\"},{\"id\":\"0a4f98388a4f\",\"name\":\"Maya Lewis\"}]},{\"id\":\"329ab1a1c138\",\"name\":\"Work\",\"shape\":\"round\",\"x\":836,\"y\":726,\"seats\":[{\"id\":\"2221ae367ed6\",\"name\":\"Rachel Kim\"},{\"id\":\"29c1cea4b210\",\"name\":\"Mark Evans\"},{\"id\":\"0ca4b07a68b7\",\"name\":\"Aisha Bello\"},{\"id\":\"f2898597ada5\",\"name\":\"Chris Doyle\"},{\"id\":\"29bb54d7d35e\",\"name\":\"Fiona Grant\"},{\"id\":\"ecc0d18ab8f3\",\"name\":\"Sam Turner\"},null,null]},{\"id\":\"bf0b1ba88d00\",\"name\":\"Neighbours\",\"shape\":\"round\",\"x\":264,\"y\":1232,\"seats\":[{\"id\":\"a89e9ad2714d\",\"name\":\"Mia Rossi\"},{\"id\":\"d676897fe0b2\",\"name\":\"Dev Sharma\"},{\"id\":\"c98d38faae59\",\"name\":\"Kate Murphy\"},{\"id\":\"0b4c4537ace4\",\"name\":\"Joe Murphy\"},{\"id\":\"54d9c2c23830\",\"name\":\"Lucy Hall\"},null,null,null]}],\"unseated\":[{\"id\":\"14e236860e0a\",\"name\":\"Uncle Frank\",\"note\":\"Confirm whether he's bringing a plus one.\"},{\"id\":\"b7385544b04d\",\"name\":\"Ava Thompson\"},{\"id\":\"4c43992ffae7\",\"name\":\"Noah Thompson\"},{\"id\":\"fc653bc54308\",\"name\":\"Isla Byrne\"}],\"venueCapacity\":50,\"rules\":[{\"id\":\"2afdb452f32f\",\"type\":\"nextTo\",\"a\":\"35a90957f5e1\",\"b\":\"ec4be05b75d7\"},{\"id\":\"dbfd9cd9dc67\",\"type\":\"sameTable\",\"a\":\"34f5166d33f2\",\"b\":\"483382e59168\"},{\"id\":\"60426fd2daec\",\"type\":\"nextTo\",\"a\":\"2221ae367ed6\",\"b\":\"29c1cea4b210\"},{\"id\":\"83c45aa5db78\",\"type\":\"differentTable\",\"a\":\"e8f33eb703e6\",\"b\":\"c98d38faae59\"},{\"id\":\"0de9277bf788\",\"type\":\"differentTable\",\"a\":\"7715fe389eb8\",\"b\":\"a4db08627e0b\"},{\"id\":\"bd9966c1257b\",\"type\":\"sameTable\",\"a\":\"b7385544b04d\",\"b\":\"4c43992ffae7\"}],\"nextGuest\":37,\"nextTable\":6}"
+}

@@ -1,0 +1,80 @@
+{
+  "version": "43f6c22",
+  "label": "Several events, share links, venue capacity",
+  "expected": [
+    {
+      "eventName": "Eve and Finn",
+      "tables": [
+        {
+          "name": "Family",
+          "shape": "rect",
+          "seats": [
+            "Guest 1",
+            "Guest 2",
+            "Guest 3",
+            "Guest 4",
+            "Guest 5",
+            "Guest 6",
+            "Eve Brown",
+            "Finn Murphy",
+            "Gran Brown"
+          ],
+          "notes": {},
+          "ends": null
+        },
+        {
+          "name": "Table 2",
+          "shape": "round",
+          "seats": [
+            null,
+            null,
+            "Ivy Green",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        }
+      ],
+      "unseated": [
+        "Hal Unseated"
+      ],
+      "unseatedNotes": {},
+      "venueCapacity": 80,
+      "rules": []
+    },
+    {
+      "eventName": "Work party",
+      "tables": [
+        {
+          "name": "Table 1",
+          "shape": "rect",
+          "seats": [
+            "Jo Boss",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        }
+      ],
+      "unseated": [],
+      "unseatedNotes": {},
+      "venueCapacity": null,
+      "rules": []
+    }
+  ],
+  "localStorage": {
+    "seat-planner:account": "{\"events\":[{\"id\":\"57442bad7720\",\"name\":\"Eve and Finn\",\"updatedAt\":1797180650197},{\"id\":\"073836172249\",\"name\":\"Work party\",\"updatedAt\":1797180650208}],\"currentEventId\":\"073836172249\"}",
+    "seat-planner:event:57442bad7720": "{\"eventName\":\"Eve and Finn\",\"tables\":[{\"id\":\"d0482ff377db\",\"name\":\"Family\",\"shape\":\"rect\",\"x\":154,\"y\":132,\"seats\":[{\"id\":\"6f22bfacc1d2\",\"name\":\"Guest 1\"},{\"id\":\"de0e4765e326\",\"name\":\"Guest 2\"},{\"id\":\"f27d9bb42c2b\",\"name\":\"Guest 3\"},{\"id\":\"146cfd0b4420\",\"name\":\"Guest 4\"},{\"id\":\"640d462249da\",\"name\":\"Guest 5\"},{\"id\":\"63bf7262cf0e\",\"name\":\"Guest 6\"},{\"id\":\"88db8842c4ec\",\"name\":\"Eve Brown\"},{\"id\":\"a51c4c8a57fb\",\"name\":\"Finn Murphy\"},{\"id\":\"1c2788cffcbd\",\"name\":\"Gran Brown\"}]},{\"id\":\"683baefa5a57\",\"name\":\"Table 2\",\"shape\":\"round\",\"x\":726,\"y\":220,\"seats\":[null,null,{\"id\":\"48053cebe49d\",\"name\":\"Ivy Green\"},null,null,null,null,null,null]}],\"unseated\":[{\"id\":\"c04b9b9bfd1c\",\"name\":\"Hal Unseated\"}],\"venueCapacity\":80,\"nextGuest\":7,\"nextTable\":3}",
+    "seat-planner:event:073836172249": "{\"eventName\":\"Work party\",\"tables\":[{\"id\":\"3b55e74e9602\",\"name\":\"Table 1\",\"shape\":\"rect\",\"x\":154,\"y\":132,\"seats\":[{\"id\":\"b8f22c78e3f6\",\"name\":\"Jo Boss\"},null,null,null,null,null]}],\"unseated\":[],\"venueCapacity\":null,\"nextGuest\":1,\"nextTable\":2}"
+  },
+  "shareLink": "#share=1.PY7LCsIwEEV_Jdz1LNL0oWQp2OrCna5CFtEOWKhR0ocU8d8lUsJsDtzLPfOBh8Z-ZuF8K-rOexBGaGNQu0fXLyBJWVlQlisyaCYeRpGBVlKJ8kRFojJRBfpLduH5joYoEqcpvO5L7ATn18haMji7a89xW9FGVaSUJCNJEo7zIprA7ONX6ay1hAna4OB6cfEDu5FbWMINeiu_Pw"
+}

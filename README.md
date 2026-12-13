@@ -72,8 +72,15 @@ Double-click `app.html` to open it in your browser. Importing a spreadsheet need
 
 ## Tests
 
-Automated browser tests (about 230 checks, on a phone-sized and a desktop screen) live in `tests/`.
-Run them all with `node tests/run.js`, or `npm test`. The first time on a computer, run
-`npm install` and `npx playwright install chromium`. The app itself still has no build step or
-dependencies; `package.json` is only for the tests.
+Automated tests (over 600 checks) live in `tests/`. Run them all with `node tests/run.js`, or
+`npm test`. The first time on a computer, run `npm install` and `npx playwright install chromium`.
+The app itself still has no build step or dependencies; `package.json` is only for the tests.
+
+- Browser tests drive the app on a phone-sized and a desktop screen, with a finger or the mouse.
+- `logic.test.js` checks the app's rules (seating, preferences, imports, share links) without a
+  browser, in about a second.
+- `old-saves.test.js` opens plans saved, shared and backed up by every earlier version of the app
+  (in `tests/fixtures/old-saves`), to make sure nobody's plan is ever lost.
+- `node tests/screens.js save`, then `compare` after a change, checks 35 screens pixel by pixel,
+  for changes that shouldn't alter how anything looks.
 

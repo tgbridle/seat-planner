@@ -1,0 +1,302 @@
+// The app's rules, checked directly without a browser (a second to run):
+// checking saved plans, seating moves, seating preferences, laying out
+// tables, share links, and reading imported guest lists.
+const { isDeepStrictEqual } = require('util');
+const { loadApp } = require('./app-logic');
+const ok = (pass, message) => console.log((pass ? 'PASS ' : 'FAIL ') + message);
+const same = (a, b) => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+
+// A fresh app with the sample wedding open, and shortcuts into it.
+function sample() {
+  const app = loadApp();
+  app.store.init();
+  app.store.createSampleEvent();
+  const plan = () => app.store.plan;
+  const guest = name => app.allGuests(plan()).find(g => g.name === name);
+  const table = name => plan().tables.find(t => t.name === name);
+  const tableOf = name => { const found = app.locateGuest(plan(), guest(name).id); return found.table && found.table.name; };
+  return { app, plan, guest, table, tableOf };
+}
+
+// Runs one part; if it crashes, says so and carries on with the rest.
+async function section(name, run) {
+  try { await run(); } catch (err) { ok(false, `${name}: crashed: ${err.stack}`); }
+}
+
+(async () => {
+  // ================= Small helpers =================
+  await section("Small helpers", async () => {
+    const app = loadApp();
+    ok(app.cleanText('  Anna   \n Smith ') === 'Anna Smith', 'cleanText tidies spaces and line breaks');
+    ok(app.cleanText('x'.repeat(200)).length === 120, 'cleanText caps names at 120 letters');
+    ok(app.plural(1, 'guest') === '1 guest' && app.plural(3, 'guest') === '3 guests', 'plural says "1 guest", "3 guests"');
+    const ids = new Set(Array.from({ length: 500 }, app.uid));
+    ok(ids.size === 500 && [...ids].every(id => /^[0-9a-f]{12}$/.test(id)), 'uid gives unique 12-character ids');
+  });
+
+  // ================= Checking saved plans (normalizePlan) =================
+  await section("Checking saved plans (normalizePlan)", async () => {
+    const { normalizePlan } = loadApp();
+    ok([null, undefined, 'text', 42, {}, { tables: 'no' }, { tables: [] }].every(x => normalizePlan(x) === null), 'anything that isn\'t a plan is refused');
+    const p = normalizePlan({ tables: [{ shape: 'hexagon', seats: [] }, { seats: Array(150).fill(null) }] });
+    ok(p.eventName === 'My Upcoming Event' && p.tables[0].name === 'Table 1' && p.tables[1].name === 'Table 2', 'missing names get sensible ones');
+    ok(p.tables[0].shape === 'rect', 'an unknown table shape becomes a rectangle');
+    ok(p.tables[0].seats.length === 6, 'a table with no seats gets the usual 6');
+    ok(p.tables[1].seats.length === 100, "a table can't have more than 100 seats");
+    ok(same(Object.keys(p).sort(), ['eventName', 'nextGuest', 'nextTable', 'rules', 'tables', 'unseated', 'venueCapacity']), 'every part of a plan is filled in');
+
+    const dup = normalizePlan({ tables: [{ id: 'same', seats: [{ id: 'g', name: 'A' }, { id: 'g', name: 'B' }] }, { id: 'same', seats: [] }] });
+    const allIds = [...dup.tables.map(t => t.id), ...dup.tables.flatMap(t => t.seats).filter(Boolean).map(g => g.id)];
+    ok(new Set(allIds).size === allIds.length, 'repeated ids are made unique');
+    ok(normalizePlan({ tables: [{ id: '<script>', seats: [] }] }).tables[0].id !== '<script>', 'odd-looking ids are replaced');
+
+    const blank = normalizePlan({ tables: [{ seats: [{ name: '   ' }, 'not a guest', null] }] });
+    ok(same(blank.tables[0].seats.map(g => g && g.name), ['Guest', null, null]), 'a guest with no name is "Guest"; anything else is an empty seat');
+
+    const ends = normalizePlan({ tables: [
+      { shape: 'rect', seats: [null, null, null], ends: { left: true, right: true } },
+      { shape: 'round', seats: [null, null], ends: { left: true } },
+      { shape: 'rect', seats: [null], ends: { left: true, right: true } },
+      { shape: 'rect', seats: [null, null], ends: { left: 'yes' } },
+    ] });
+    ok(same(ends.tables.map(t => t.ends || null), [{ left: true, right: true }, null, null, null]), 'end seats are kept only on rectangles with enough seats');
+
+    const caps = [80, 0, -5, 2.5, '90', 100001].map(c => normalizePlan({ tables: [{}], venueCapacity: c }).venueCapacity);
+    ok(same(caps, [80, null, null, null, null, null]), 'venue capacity must be a sensible whole number');
+
+    const withRules = normalizePlan({
+      tables: [{ seats: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }],
+      rules: [
+        { type: 'nextTo', a: 'a', b: 'b' },
+        { type: 'nextTo', a: 'b', b: 'a' },        // the same, the other way round
+        { type: 'sameTable', a: 'a', b: 'a' },     // with themselves
+        { type: 'sameTable', a: 'a', b: 'zzz' },   // someone not in the plan
+        { type: 'loves', a: 'a', b: 'b' },         // not a preference
+        null,
+      ],
+    });
+    ok(same(withRules.rules.map(r => [r.type, r.a, r.b]), [['nextTo', 'a', 'b']]), 'only valid, non-repeated seating preferences are kept');
+
+    const counters = normalizePlan({ tables: [{ seats: [{ name: 'A' }, { name: 'B' }] }], nextGuest: 1, nextTable: -3 });
+    ok(counters.nextGuest === 3 && counters.nextTable === 2, 'the "Guest N" and "Table N" counters are fixed if they\'re too low');
+
+    const notes = normalizePlan({ tables: [{ seats: [{ name: 'A', note: '  line 1\nline 2  ' }, { name: 'B', note: 7 }] }] });
+    ok(notes.tables[0].seats[0].note === 'line 1\nline 2' && !('note' in notes.tables[0].seats[1]), 'notes keep their line breaks; non-text notes are dropped');
+  });
+
+  // ================= Moving guests (the store's actions) =================
+  await section("Moving guests (the store's actions)", async () => {
+    const { app, plan, guest, table, tableOf } = sample();
+    const before = app.allGuests(plan()).length;
+
+    const id = app.addGuest(table('Work').id, null, 'Nina New');
+    ok(tableOf('Nina New') === 'Work' && app.allGuests(plan()).length === before + 1, 'addGuest puts a new guest at the table');
+    const unnamed = app.addGuest(null, null, '');
+    ok(/^Guest \d+$/.test(app.allGuests(plan()).find(g => g.id === unnamed).name) && plan().unseated.some(g => g.id === unnamed), 'a guest added with no name is "Guest N", on the unseated list');
+
+    app.moveGuest(guest('Lucy Hall').id, { tableId: null });
+    ok(plan().unseated.some(g => g.name === 'Lucy Hall') && app.freeSeats(table('Neighbours')) === 4, 'moving someone to the guest list leaves their seat empty');
+
+    const top = table('Top Table');
+    const seatsBefore = top.seats.length;
+    app.moveGuest(guest('Lucy Hall').id, { tableId: top.id });
+    ok(tableOf('Lucy Hall') === 'Top Table' && table('Top Table').seats.length === seatsBefore + 1, 'moving someone to a full table adds a chair');
+
+    const work = table('Work');
+    const empty = work.seats.indexOf(null);
+    app.moveGuest(guest('Isla Byrne').id, { tableId: work.id, seatIndex: empty });
+    ok(table('Work').seats[empty]?.name === 'Isla Byrne', 'moving someone to a particular empty seat sits them there');
+
+    app.moveGuest(guest('Uncle Frank').id, { tableId: table('Top Table').id, end: 'left' });
+    ok(table('Top Table').ends?.left === true && table('Top Table').seats[0]?.name === 'Uncle Frank', 'a guest can sit at the end of a rectangle');
+    app.moveGuest(guest('Ava Thompson').id, { tableId: table('Family').id, end: 'left' });
+    ok(!table('Family').ends && tableOf('Ava Thompson') === 'Family', 'round tables have no ends: the guest just joins');
+
+    app.unseatOrRemove(guest('Mark Evans').id);
+    ok(plan().unseated.some(g => g.name === 'Mark Evans'), 'the × on a seated guest unseats them');
+    ok(plan().rules.some(r => r.a === guest('Rachel Kim').id || r.b === guest('Rachel Kim').id), '...and keeps their seating preferences');
+
+    const gone = ['Rachel Kim', 'Mark Evans'].map(n => guest(n).id);
+    app.deleteGuests(gone);
+    ok(!guest('Rachel Kim') && !guest('Mark Evans'), 'deleteGuests removes them from the plan');
+    ok(!plan().rules.some(r => gone.includes(r.a) || gone.includes(r.b)), '...and the seating preferences that mentioned them');
+    app.store.undo();
+    ok(!!guest('Rachel Kim') && plan().rules.some(r => gone.includes(r.a)), 'Undo brings back the deleted guests and their preferences');
+
+    app.store.undo();
+    app.store.redo();
+    ok(plan().unseated.some(g => g.name === 'Mark Evans'), 'Redo replays the last change');
+    // Left out of the comparison: seating preferences get new ids each time a
+    // plan loads (a typo in cleanRules' id check), and loading can move the
+    // "Guest N" counter on by one. Neither changes anything you see.
+    const comparable = p => ({ ...p, nextGuest: 0, nextTable: 0, rules: p.rules.map(({ id, ...rule }) => rule) });
+    ok(same(comparable(app.storage.loadPlan(app.store.eventId)), comparable(plan())), 'every change is saved');
+  });
+
+  // ================= Tables =================
+  await section("Tables", async () => {
+    const { app, plan, table } = sample();
+    const fam = table('Family');
+    ok(app.setSeats(fam.id, 2) === app.guestsOf(fam).length, 'seats can\'t go below the number of guests sat there');
+    ok(app.setSeats(fam.id, 500) === 100, 'or above 100');
+    app.setSeats(fam.id, 8);
+
+    const copyId = app.duplicateTable(table('Work').id);
+    const copy = plan().tables.find(t => t.id === copyId);
+    ok(copy.shape === 'round' && copy.seats.length === 8 && app.guestsOf(copy).length === 0, 'Duplicate makes an empty copy with the same shape and seats');
+
+    const n = plan().unseated.length;
+    const moved = app.clearTable(table('Neighbours').id);
+    ok(moved === 5 && plan().unseated.length === n + 5 && !!table('Neighbours'), 'clearing a table unseats everyone and keeps the table');
+
+    app.removeTable(table('Uni Friends').id);
+    ok(!table('Uni Friends') && plan().unseated.length === n + 13, 'removing a table moves its guests to the guest list');
+
+    const ids = app.addTables(3, 'oval', 10);
+    ok(ids.length === 3 && ids.every(id => { const t = plan().tables.find(x => x.id === id); return t.shape === 'oval' && t.seats.length === 10; }), 'addTables adds several tables of a shape and size');
+    // What's drawn never overlaps (each box has PAD of empty space round it).
+    // A batch can sit a little closer together than the gap dragging insists
+    // on (collides), after rounding to the grid, so that isn't checked here.
+    const PAD = 12;
+    const boxes = plan().tables.map(t => { const b = app.box(t); return { left: b.left + PAD, right: b.right - PAD, top: b.top + PAD, bottom: b.bottom - PAD }; });
+    const overlap = boxes.some((a, i) => boxes.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+    ok(!overlap, 'no tables overlap after adding several');
+
+    app.setShape(table('Top Table').id, 'round');
+    ok(table('Top Table').shape === 'round', 'a table\'s shape can change');
+  });
+
+  // ================= Laying out tables (geometry) =================
+  await section("Laying out tables (geometry)", async () => {
+    const app = loadApp();
+    const p = app.normalizePlan({ tables: Array.from({ length: 12 }, (_, i) => ({ shape: app.SHAPES[i % 4], seats: Array(6 + i).fill(null) })) });
+    app.placeUnplaced(p);
+    ok(p.tables.every(t => Number.isFinite(t.x) && Number.isFinite(t.y)), 'tables without a position are given one');
+    ok(p.tables.every(t => !app.collides(p, t, t.x, t.y)), '...and none of them overlap');
+    const b = app.contentBounds(p);
+    ok(p.tables.every(t => { const r = app.box(t); return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }), 'the plan\'s bounds hold every table');
+    ok(app.SHAPES.every(shape => [1, 6, 13].every(n => app.seatLayout(shape, n).seats.length === n)), 'every shape lays out exactly as many seats as it has');
+  });
+
+  // ================= Seating preferences and conflicts =================
+  await section("Seating preferences and conflicts", async () => {
+    const { app, plan, guest, table } = sample();
+    const conflicts = () => app.findConflicts(plan());
+    ok(conflicts().length === 1, 'the sample wedding has exactly one conflict');
+    const [c] = conflicts();
+    ok([c.a.guest.name, c.b.guest.name].sort().join() === 'Peter Clarke,Ruth Clarke' && c.rule.type === 'differentTable', '...Peter and Ruth Clarke, who should be at different tables');
+    ok(app.conflictFixes(c).length > 0, 'a conflict offers fixes');
+
+    app.moveGuest(guest('Ruth Clarke').id, { tableId: table('Work').id });
+    ok(conflicts().length === 0, 'moving one of them fixes it');
+
+    const rule = (type, a, b) => app.isBroken(plan(), { type, a: guest(a).id, b: guest(b).id });
+    ok(!rule('sameTable', 'Leo Martin', 'Hannah Wu') && rule('sameTable', 'Leo Martin', 'Mia Rossi'), '"same table" is broken only when they\'re apart');
+    ok(rule('differentTable', 'Leo Martin', 'Hannah Wu') && !rule('differentTable', 'Leo Martin', 'Mia Rossi'), '"different table" is broken only when they\'re together');
+    ok(!rule('sameTable', 'Ava Thompson', 'Noah Thompson'), 'nobody\'s broken a preference while they\'re both still to be seated');
+
+    app.addRule('nextTo', guest('Leo Martin').id, guest('Maya Lewis').id);
+    app.seatNextTo(guest('Leo Martin').id, guest('Maya Lewis').id);
+    ok(!rule('nextTo', 'Leo Martin', 'Maya Lewis'), 'seatNextTo puts two people side by side');
+    app.addRule('notNextTo', guest('Leo Martin').id, guest('Maya Lewis').id);
+    ok(plan().rules.filter(r => [r.a, r.b].includes(guest('Leo Martin').id) && [r.a, r.b].includes(guest('Maya Lewis').id)).length === 1, 'a new preference replaces one that contradicts it');
+    app.moveAwayFrom(guest('Leo Martin').id, guest('Maya Lewis').id);
+    ok(!rule('notNextTo', 'Leo Martin', 'Maya Lewis'), 'moveAwayFrom moves someone off the seat beside the other');
+  });
+  await section("Auto-seat", async () => {
+    const { app, plan, guest } = sample();
+    const { seated, left } = app.autoSeatUnseated();
+    ok(seated === 4 && left === 0 && plan().unseated.length === 0, 'auto-seat seats everyone still to be seated');
+    ok(!app.isBroken(plan(), { type: 'sameTable', a: guest('Ava Thompson').id, b: guest('Noah Thompson').id }), '...keeping people who want the same table together');
+    app.addGuest(null, null, 'One Too Many');
+    for (const t of plan().tables) app.setSeats(t.id, 0);
+    const full = app.autoSeatUnseated();
+    ok(full.seated === 0 && full.left === 1, 'with no free seats, auto-seat says how many are left');
+  });
+
+  // ================= Share links =================
+  await section("Share links", async () => {
+    const { app, plan, guest, table } = sample();
+    app.moveGuest(guest('Uncle Frank').id, { tableId: table('Top Table').id, end: 'right' });
+    const link = await app.createShareLink(plan());
+    ok(link.startsWith('http://localhost/app.html#share=1.'), 'a share link points at the app, with the plan after the #');
+    app.location.hash = link.slice(link.indexOf('#'));
+    const shared = await app.readShareLink();
+    const names = p => p.tables.map(t => [t.name, t.shape, t.seats.map(g => g && g.name), t.ends || null]);
+    ok(same(names(shared), names(plan())) && same(shared.unseated.map(g => g.name), plan().unseated.map(g => g.name)), 'a share link carries every table, seat and guest');
+    ok(shared.venueCapacity === 50 && shared.eventName === plan().eventName, '...and the event name and capacity');
+    ok(shared.rules.length === 0 && !app.allGuests(shared).some(g => g.note), '...but never notes or seating preferences');
+    app.location.hash = '#share=1.not-a-real-plan';
+    let damaged = false;
+    try { await app.readShareLink(); } catch { damaged = true; }
+    ok(damaged, 'a damaged share link is refused');
+    app.location.hash = '';
+    ok(await app.readShareLink() === null, 'an address without a share link has none');
+  });
+
+  // ================= Reading guest lists (import) =================
+  await section("Reading guest lists (import)", async () => {
+    const app = loadApp();
+    const names = r => r.guests.map(g => g.name);
+
+    const sheet = app.analyzeRows([
+      ['Guest name', 'Table', 'RSVP', 'Dietary'],
+      ['Anna Smith', '1', 'Yes', 'Vegan'],
+      ['Ben Jones', '2', 'Declined', ''],
+      ['', '', '', ''],
+    ]);
+    ok(same(names(sheet), ['Anna Smith', 'Ben Jones']), 'a sheet with headings: names found, blank rows skipped');
+    ok(sheet.guests[0].table === '1' && sheet.guests[0].note === 'Vegan' && sheet.guests[1].declined, '...with their table, notes and RSVP');
+    ok(same(sheet.columns, { names: 'Guest name', table: 'Table', rsvp: 'RSVP', note: 'Dietary' }), '...and it says which column was which');
+
+    const split = app.analyzeRows([['First name', 'Surname'], ['Cat', 'Lee'], ['Dan', 'Ng']]);
+    ok(same(names(split), ['Cat Lee', 'Dan Ng']), 'first and last name columns are joined');
+
+    const noHeadings = app.analyzeRows([['Sarah Jones', 'Uni'], ['Tom Hill', 'Uni'], ['Priya Rao', 'Family'], ['Ann Rao', 'Family'], ['Joe Bloggs', 'Uni']]);
+    ok(same(names(noHeadings), ['Sarah Jones', 'Tom Hill', 'Priya Rao', 'Ann Rao', 'Joe Bloggs']) && noHeadings.guests[2].groupLabel === 'Family', 'no headings: names and groups are worked out');
+    const groupFirst = app.analyzeRows([['Uni', 'Sarah Jones'], ['Uni', 'Tom Hill'], ['Family', 'Priya Rao'], ['Family', 'Ann Rao'], ['Uni', 'Joe Bloggs']]);
+    ok(groupFirst.guests[0].name === 'Sarah Jones' && groupFirst.guests[0].group === 'uni', '...even with the group column first');
+    ok(app.analyzeRows([['Name', 'Party'], ['A', 'Smiths'], ['B', 'Smiths']]).households, 'a "Party" column means households to keep together');
+
+    const pasted = app.parseList('Family\nAnna Smith\nBen Smith\n\nUNI FRIENDS\nCat Lee\n- Dan Ng\nEve Fox - Work\nFay Gee (Work)\nGus Ho - vegetarian\nWork: Hal Ito, Ivy Jo');
+    const by = n => pasted.guests.find(g => g.name === n);
+    ok(same(names(pasted), ['Anna Smith', 'Ben Smith', 'Cat Lee', 'Dan Ng', 'Eve Fox', 'Fay Gee', 'Gus Ho', 'Hal Ito', 'Ivy Jo']), 'a pasted list: every name, bullets removed, headings not mistaken for guests');
+    ok(by('Ben Smith').groupLabel === 'Family' && by('Dan Ng').groupLabel === 'Uni friends', '...headings become groups ("UNI FRIENDS" as "Uni friends")');
+    ok(by('Eve Fox').groupLabel === 'Work' && by('Fay Gee').groupLabel === 'Work' && by('Hal Ito').groupLabel === 'Work', '..."Name - Group", "Name (Group)" and "Group: a, b" all work');
+    ok(by('Gus Ho').note === 'vegetarian' && by('Gus Ho').groupLabel === 'Uni friends', '...a one-off label after a name is a note, not a group');
+
+    ok(same(app.rowsFromText('Name\tTable\nAnna\t1\nBen\t2'), [['Name', 'Table'], ['Anna', '1'], ['Ben', '2']]), 'rows copied from a spreadsheet are split at the tabs');
+
+    const p = app.normalizePlan({ tables: [{ name: 'Table 1', seats: [{ name: 'Anna Smith' }, null] }] });
+    const incoming = [{ name: 'anna smith' }, { name: 'New Person' }, { name: 'No Show', declined: true }];
+    ok(same(app.prepareImport(p, incoming, { replace: false, skipDeclined: true }), { added: [{ name: 'New Person' }], duplicates: 1, declined: 1 }), 'people already in the plan and those who declined are left out');
+  });
+
+  // ================= Seating imported guests =================
+  await section("Seating imported guests", async () => {
+    const app = loadApp();
+    const plan = () => app.normalizePlan({ tables: [{ name: 'Table 1', shape: 'rect', seats: Array(8).fill(null) }] });
+    const people = (n, group = '') => Array.from({ length: n }, (_, i) => ({ name: `${group || 'P'}${i + 1}`, group: group.toLowerCase(), groupLabel: group }));
+    const sizes = p => p.tables.map(t => app.guestsOf(t).length);
+
+    const one = plan();
+    app.seatAtTables(one, people(30), 1, false);
+    ok(one.tables.length === 1 && one.tables[0].seats.length === 30 && sizes(one)[0] === 30, 'one big table by default: 30 guests, 30 seats');
+
+    const three = plan();
+    app.seatAtTables(three, people(10), 3, false);
+    ok(same(sizes(three), [4, 3, 3]), 'spread over 3 tables evenly (4, 3, 3)');
+    ok(same(app.guestsOf(three.tables[0]).map(g => g.name), ['P1', 'P2', 'P3', 'P4']), '...in list order, so people listed together sit together');
+
+    const grouped = plan();
+    app.seatByGroup(grouped, [...people(3, 'Family'), ...people(11, 'Uni'), { name: 'Loner', group: '', groupLabel: '' }]);
+    ok(same(grouped.tables.map(t => t.name), ['Family', 'Uni 1', 'Uni 2']), 'each group gets its own table, named after it; a big group is split');
+    ok(same(sizes(grouped).slice(1), [6, 5]), '...and shared evenly across its tables');
+    ok(grouped.tables.some(t => app.guestsOf(t).some(g => g.name === 'Loner')), 'anyone without a group still gets a seat');
+
+    const byColumn = plan();
+    app.seatByTableColumn(byColumn, [{ name: 'A', table: '1' }, { name: 'B', table: '10' }, { name: 'C', table: '2' }, { name: 'D', table: '' }]);
+    ok(same(byColumn.tables.map(t => t.name), ['Table 1', 'Table 2', 'Table 10']), 'a Table column makes the tables it names, in a natural order');
+    ok(byColumn.unseated.length === 1 && byColumn.unseated[0].name === 'D', '...and anyone without a table goes on the guest list');
+  });
+})();

@@ -1,5 +1,8 @@
 // Shared bits for the browser tests. Each test prints "PASS ..." or
 // "FAIL ..." lines; run.js runs them all and adds them up.
+const fs = require('fs');
+const http = require('http');
+const path = require('path');
 const { chromium, devices } = require('playwright');
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080';
@@ -41,4 +44,22 @@ async function drag(page, context, isPhone, [sx, sy], [dx, dy]) {
 
 const centre = box => [box.x + box.width / 2, box.y + box.height / 2];
 
-module.exports = { chromium, devices, BASE, ok, SCREENS, open, drag, centre };
+// A tiny local web server for the app (or another copy of it, in `root`),
+// on `port` (any free one by default). Resolves to { server, base } where
+// base is its address.
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+function serve(root = ROOT, port = 0) {
+  const server = http.createServer((req, res) => {
+    const file = path.join(root, decodeURIComponent(req.url.split('?')[0]));
+    if (!file.startsWith(root)) { res.writeHead(403); res.end(); return; }
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      res.end(data);
+    });
+  });
+  return new Promise(resolve => server.listen(port, () => resolve({ server, base: `http://localhost:${server.address().port}` })));
+}
+
+module.exports = { chromium, devices, BASE, ok, SCREENS, open, drag, centre, serve, ROOT };

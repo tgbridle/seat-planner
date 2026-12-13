@@ -1,0 +1,20 @@
+{
+  "version": "before-git",
+  "label": "Before the first commit: tables had \"guests\" instead of \"seats\" (hand-written from the upgrade code, as no commit saved this)",
+  "expected": [
+    {
+      "eventName": "Old Times",
+      "tables": [
+        { "name": "Table 1", "shape": "round", "seats": ["Zed Ash", "Yara Bell"], "notes": {}, "ends": null },
+        { "name": "Table 2", "shape": "rect", "seats": [null, null, null, null, null, null], "notes": {}, "ends": null }
+      ],
+      "unseated": [],
+      "unseatedNotes": {},
+      "venueCapacity": null,
+      "rules": []
+    }
+  ],
+  "localStorage": {
+    "seat-planner-v1": "{\"eventName\":\"Old Times\",\"tables\":[{\"id\":\"t1\",\"name\":\"Table 1\",\"shape\":\"round\",\"guests\":[{\"id\":\"g1\",\"name\":\"Zed Ash\"},{\"id\":\"g2\",\"name\":\"Yara Bell\"}]},{\"id\":\"t2\",\"name\":\"Table 2\",\"shape\":\"rect\",\"guests\":[]}],\"nextGuest\":3,\"nextTable\":3}"
+  }
+}

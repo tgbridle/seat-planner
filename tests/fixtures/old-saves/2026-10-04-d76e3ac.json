@@ -1,0 +1,46 @@
+{
+  "version": "d76e3ac",
+  "label": "First version: one plan, saved under seat-planner-v1",
+  "expected": [
+    {
+      "eventName": "Ana and Ben",
+      "tables": [
+        {
+          "name": "Top Table",
+          "shape": "rect",
+          "seats": [
+            "Ana Silva",
+            "Ben Okafor",
+            null,
+            "Guest 4",
+            "Guest 5",
+            "Guest 6"
+          ],
+          "notes": {},
+          "ends": null
+        },
+        {
+          "name": "Friends",
+          "shape": "round",
+          "seats": [
+            "Guest 3",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        }
+      ],
+      "unseated": [],
+      "unseatedNotes": {},
+      "venueCapacity": null,
+      "rules": []
+    }
+  ],
+  "localStorage": {
+    "seat-planner-v1": "{\"eventName\":\"Ana and Ben\",\"tables\":[{\"id\":\"jt7ju132\",\"name\":\"Top Table\",\"shape\":\"rect\",\"seats\":[{\"id\":\"anm44iv8\",\"name\":\"Ana Silva\"},{\"id\":\"pz5lhycd\",\"name\":\"Ben Okafor\"},null,{\"id\":\"z2jwnuqk\",\"name\":\"Guest 4\"},{\"id\":\"o9zqsfhg\",\"name\":\"Guest 5\"},{\"id\":\"gyvvgeiy\",\"name\":\"Guest 6\"}],\"x\":400,\"y\":260},{\"id\":\"jwacsof9\",\"name\":\"Friends\",\"shape\":\"round\",\"seats\":[{\"id\":\"hb6y3lpc\",\"name\":\"Guest 3\"},null,null,null,null,null],\"x\":440,\"y\":550}],\"nextGuest\":7,\"nextTable\":3}"
+  }
+}

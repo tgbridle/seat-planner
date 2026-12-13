@@ -1,0 +1,49 @@
+{
+  "version": "1aeea29",
+  "label": "Unseated guests added, still one plan under seat-planner-v1",
+  "expected": [
+    {
+      "eventName": "Cara and Dev",
+      "tables": [
+        {
+          "name": "Table 1",
+          "shape": "rect",
+          "seats": [
+            "Cara Jones",
+            "Dev Shah",
+            "Guest 3",
+            null,
+            "Guest 5",
+            "Guest 6",
+            null
+          ],
+          "notes": {},
+          "ends": null
+        },
+        {
+          "name": "Table 2",
+          "shape": "oval",
+          "seats": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "notes": {},
+          "ends": null
+        }
+      ],
+      "unseated": [
+        "Guest 4"
+      ],
+      "unseatedNotes": {},
+      "venueCapacity": null,
+      "rules": []
+    }
+  ],
+  "localStorage": {
+    "seat-planner-v1": "{\"eventName\":\"Cara and Dev\",\"tables\":[{\"id\":\"7nel5es9\",\"name\":\"Table 1\",\"shape\":\"rect\",\"seats\":[{\"id\":\"yzbgubj1\",\"name\":\"Cara Jones\"},{\"id\":\"7fvnab95\",\"name\":\"Dev Shah\"},{\"id\":\"j7s0vyq0\",\"name\":\"Guest 3\"},null,{\"id\":\"ofa0k7bj\",\"name\":\"Guest 5\"},{\"id\":\"ewtl19st\",\"name\":\"Guest 6\"},null],\"x\":462,\"y\":220},{\"id\":\"11hcxj1g\",\"name\":\"Table 2\",\"shape\":\"oval\",\"seats\":[null,null,null,null,null,null],\"x\":462,\"y\":594}],\"unseated\":[{\"id\":\"ofvc5h2m\",\"name\":\"Guest 4\"}],\"nextGuest\":7,\"nextTable\":3}"
+  }
+}
