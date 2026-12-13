@@ -215,8 +215,18 @@ function removeGuest(guestId) {
   });
 }
 
+// Deletes several guests at once (one undo step).
+function deleteGuests(ids) {
+  store.commit(p => {
+    for (const id of ids) {
+      const found = locateGuest(p, id);
+      if (found) takeOut(found);
+    }
+  });
+}
+
 // The × beside a name: a seated guest goes back to the unseated guest
-// list; someone already unseated is deleted (with an Undo, in case).
+// list; for someone already unseated it asks, then deletes them.
 function unseatOrRemove(guestId) {
   const found = locateGuest(store.plan, guestId);
   if (!found) return;
@@ -224,8 +234,7 @@ function unseatOrRemove(guestId) {
     moveGuest(guestId, { tableId: null });
     return;
   }
-  removeGuest(guestId);
-  toast(`Removed ${found.guest.name}`, { label: "Undo", run: () => store.undo() });
+  askToDelete([guestId]);
 }
 
 function renameGuest(guestId, name) {

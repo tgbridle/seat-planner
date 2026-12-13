@@ -166,6 +166,9 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--card); }
 .btn.primary:hover:not(:disabled) { background: var(--accent); opacity: 0.88; }
 .btn.danger-text { color: var(--danger); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger:hover:not(:disabled) { filter: brightness(1.08); }
+.btn.danger:disabled { opacity: 0.45; }
 .btn.danger-text:hover:not(:disabled) { border-color: var(--danger); background: transparent; }
 .btn.small { padding: 5px 12px; font-size: 0.85rem; }
 
@@ -1588,3 +1591,41 @@ button.conflict-badge:hover { filter: brightness(1.1); transform: scale(1.08); }
 @media (max-width: 560px) {
   .gl-table th:nth-child(3), .gl-table td:nth-child(3) { display: none; } /* notes: tap a guest to see them */
 }
+
+/* ---------- Deleting guests: Select mode in the guest list ---------- */
+.list-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 30px; padding: 0 6px 4px 10px; }
+.list-tools:empty { display: none; }
+.list-tools-note { flex: 1; color: var(--muted); font-size: 0.85rem; }
+.row.pickable { padding-left: 2px; }
+.pick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 6px 0 4px;
+  border: 2px solid var(--muted);
+  border-radius: 5px;
+  color: #fff;
+}
+.pick svg { width: 14px; height: 14px; stroke-width: 3; }
+.row.picked .pick { background: var(--danger); border-color: var(--danger); }
+.row.picked .gname { color: var(--danger); }
+/* Other list controls step aside while selecting */
+.selecting .auto-seat, .selecting .add-guest-row, .selecting .clear-table { display: none; }
+.select-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px -14px -24px;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+}
+.select-count { flex: 1; font-weight: 600; }
+@media (max-width: 860px) { .selecting .panel { padding-bottom: 0; } }

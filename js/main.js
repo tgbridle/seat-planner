@@ -63,6 +63,7 @@ document.addEventListener("keydown", e => {
   if (e.defaultPrevented || isDialogOpen() || typing) return;
   if (e.key === "Escape") {
     if (ui.cardGuestId) closeCard();
+    else if (ui.selecting) stopSelecting();
     else { selectTable(null); setHoverTable(null); }
     return;
   }

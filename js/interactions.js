@@ -684,7 +684,7 @@ function drawCard() {
         moveGuest(id, { tableId: null });
         toast(`${guest.name} moved to the Guest list (unseated)`, { label: "Undo", run: () => store.undo() });
       })
-      : textButton("btn danger-text", "Remove guest", () => { const id = ui.cardGuestId; closeCard(); unseatOrRemove(id); }),
+      : textButton("btn danger-text", "Delete guest", () => { const id = ui.cardGuestId; closeCard(); askToDelete([id]); }),
     textButton("btn primary", "Done", () => closeCard()),
   );
 

@@ -18,6 +18,7 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - Add guests, drag them between tables or onto the unseated guest list, and reorder guests and tables in the list. Works with a mouse or a finger.
 - Names on the floor plan show the surname under the first name, and only a very long name or surname (over about 12 letters) is shortened with "…".
 - The unseated guest list shows how many are still to seat out of everyone (e.g. "4 of 36").
+- Removing someone from a table (× or Unseat) moves them to the unseated guest list. To delete guests for good, tap Select at the top of the guest list, tick names (or Select all for the whole list) and press Delete. A warning comes first every time, and Undo brings them back.
 - Give guests notes (like "vegetarian") and seating preferences: same table as, different table from, next to, not next to.
 - Broken preferences are flagged on the floor and in the list, with one-click fixes.
 - Add a guest list by pasting names (or rows from a spreadsheet), or from an Excel, CSV or Numbers file. It finds name, group, table, party, RSVP and notes columns, and can seat everyone automatically.
