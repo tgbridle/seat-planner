@@ -3,11 +3,29 @@
 Plain HTML, CSS and JavaScript, no build step, hosted on GitHub Pages from `main`
 (https://tgbridle.github.io/seat-planner). See README.md for what each file does.
 
-## Bug and enhancement workflow
+Tom works on this from three places, and the same rules apply in all of them:
+- **Phone:** cloud sessions in the Claude app, often a sentence or two sent from the train.
+- **Laptop, Claude desktop app (Code):** has a built-in browser for trying the app.
+- **Laptop, VS Code:** where Tom reads or edits code himself.
 
-Tom often sends bugs and enhancement ideas from his phone (e.g. on the train), usually in a
-sentence or two. When a message reports a bug or asks for an enhancement, follow the steps below
-without stopping to ask, unless the request is genuinely ambiguous.
+## Every session
+
+- **Start from the latest code.** Before changing anything, run `git pull origin main`. Tom moves
+  between phone and laptop, so a session's copy may be behind. If the pull clashes with local
+  changes, stop and tell Tom what's different rather than overwriting anything.
+- **Every change pushed to `main` gets a Notion log entry** (step 6), whatever it is and wherever
+  the session runs: bug fixes, enhancements, tweaks Tom makes himself and asks you to commit,
+  tests, docs, CLAUDE.md. One entry per request, however many commits it took. No exceptions,
+  and don't wait to be asked.
+- **Answers that change nothing** (questions, explanations, plans, opinions) need no commit and
+  no Notion entry, unless Tom asks for one.
+- **One session per piece of work.** If a new request is unrelated to the session's earlier
+  work, it's fine to carry on, but suggest a fresh session when the conversation has grown long.
+
+## Making a change
+
+When a message reports a bug or asks for a change, follow these steps without stopping to ask,
+unless the request is genuinely ambiguous.
 
 **Size up enhancements first.** A small or clearly described enhancement (a new option, a tweak
 to how something looks or behaves, a missing shortcut) goes straight through the steps. A large
@@ -16,49 +34,71 @@ format of saved events or backups) or one with a real design choice: reply first
 (what it will do, how it will look, what it touches) and one question if needed, then wait for
 Tom's go-ahead before building.
 
-1. **Understand it.** Start the local server with `preview_start` name `seat-planner`
-   (http://localhost:8080/app.html; `#sample` loads the sample wedding).
-   - Bug: reproduce it in the built-in browser. If it can't be reproduced, say so and ask before
-     changing anything.
+1. **Understand it.** Open the app (see "Where you're running" below for how):
+   http://localhost:8080/app.html, with `#sample` for the sample wedding.
+   - Bug: reproduce it first. If it can't be reproduced, say so and ask before changing anything.
+     For touch or drag bugs, recreate Tom's exact situation (screen size, zoom, what he dragged
+     where) and list every way someone might do the gesture, not just the one reported.
    - Enhancement: look at how the related part of the app works today so the new behaviour fits in.
 2. **Build it** in the smallest sensible change. Keep the existing style and look; no new
-   frameworks or build steps. Enhancements must work on phones too (finger dragging, pull-up
-   panel), and saved events, backups and share links made before the change must still open.
-3. **Test.** Confirm it in the browser on desktop and on the mobile preset (`resize_window`
-   preset `mobile`, then back to `desktop`). Check the console for errors. Then run the automated
-   tests with `node tests/run.js` (all of them, before every push; `node tests/run.js import` runs
-   just the files matching "import"). Every one must pass. Add checks for the change to the most
-   fitting `tests/*.test.js` file, or a new one: a bug fix gets a check that fails without the fix.
-   Tests print `PASS`/`FAIL` lines, use `tests/common.js` for opening the app, phone and desktop
-   screens and finger or mouse drags, and save any screenshots to `tests/output/` (not in git).
-   For touch gestures, also test a near miss and a zoomed-out view, not just the exact centre.
-4. **Report the local link**: http://localhost:8080/app.html (plus a screenshot, since Tom may be
-   away from the PC and can't open localhost from his phone).
+   frameworks or build steps. Changes must work on phones too (finger dragging, the Table plan and
+   Guest list tabs), and saved events, backups and share links made before the change must still
+   open.
+3. **Test.**
+   - Check it on desktop and phone sizes, with no console errors. Re-check the areas the change
+     touches (drag and drop, autosave, undo/redo, phone layout) so nothing else breaks.
+   - Run the automated tests with `node tests/run.js` (all of them, before every push;
+     `node tests/run.js import` runs just the files matching "import"). Every one must pass.
+   - Add checks for the change to the most fitting `tests/*.test.js` file, or a new one. A bug fix
+     gets a check that fails without the fix.
+   - Tests print `PASS`/`FAIL` lines. They use `tests/common.js` to open the app, switch between
+     phone and desktop screens, and drag with a finger or the mouse. Screenshots go in
+     `tests/output/`, which isn't saved to git.
+   - For touch gestures, also test a near miss and a zoomed-out view, not just the exact centre.
+4. **Show it.** Give the local link where Tom can open it (desktop sessions:
+   http://localhost:8080/app.html), plus screenshots, since he may be away from the PC.
 5. **Commit and push straight to `main`** (Tom's standing instruction: no branch or PR for these).
-   Clear commit message describing the user-facing change. Pages redeploys in a minute or two;
-   give the live link https://tgbridle.github.io/seat-planner/app.html.
-   Commit as Tom, so the work counts on his GitHub activity graph: before the first commit of a
-   session run `git config user.name tgbridle` and `git config user.email tgbridle@outlook.com`
-   (in this repo only), and keep Claude as co-author with a `Co-Authored-By:` line.
-   Check with `git log -1 --format='%an <%ae>'` that the author is tgbridle.
+   - Write a clear commit message describing the user-facing change. Pages redeploys in a minute
+     or two; give the live link https://tgbridle.github.io/seat-planner/app.html.
+   - Commit as Tom, so the work counts on his GitHub activity graph. Before the first commit of a
+     session, run `git config user.name tgbridle` and `git config user.email tgbridle@outlook.com`
+     (in this repo only).
+   - Keep Claude as co-author with a `Co-Authored-By:` line.
+   - Check with `git log -1 --format='%an <%ae>'` that the author is tgbridle.
 6. **Log it in Notion** at the top of the Build Notes page
-   (https://app.notion.com/p/42efc3e84e27816db6e7f072ba605465), newest first, under the intro and
-   template, using its template:
-   > **[Date]: [short title]**
+   (https://app.notion.com/p/42efc3e84e27816db6e7f072ba605465), newest first, under the intro,
+   template and any pinned notes. Use its template, with "(Seat Planner)" after the title:
+   > **[Date, e.g. 13 Dec 2026]: [short title] (Seat Planner)**
    > Decision or learning: what was broken or added, and what changed
    > Why: the cause (bug) or the reason for it (enhancement)
    > What I'd do differently: a short lesson, if any
-   Include the commit link (https://github.com/tgbridle/seat-planner/commit/<sha>).
+   - Include the commit link (https://github.com/tgbridle/seat-planner/commit/<sha>).
+   - Start bug fixes' titles with "Fix:".
+   - If the change came from someone's feedback, say who and when, as Tom described them.
 7. **Enhancements only:** update README.md's "What it does" list and the "What's built" list on
    the Notion Seat Planner page (https://app.notion.com/p/42efc3e84e27816c8347d68dead9994f), and
    the "Known limits" sections if a limit is lifted. Not needed for plain bug fixes.
 
-**In a cloud session** (no built-in browser, PC may be off): serve the folder with
-`python -m http.server 8080` and test with whatever headless browser is available (e.g. Playwright);
-if none, say what couldn't be tested. `node tests/run.js` starts its own server. Playwright is
-usually already installed there; don't `npm install` it again if `require('playwright')` works. Skip the localhost link and give the live link once Pages
-has redeployed. If the Notion connector isn't available, say so and include the log entry text in
-the reply so Tom can paste it.
+Finish with a short reply in the same shape every time:
+- what was wrong or added
+- what changed
+- what was tested, and what couldn't be
+- the commit link, the live link and the Notion link
 
-Finish with a short reply: what was wrong or added, what changed, commit link, live link,
-Notion link.
+## Where you're running
+
+- **Claude desktop app:** start the local server with `preview_start` name `seat-planner`. Use
+  the built-in browser to reproduce and check: `resize_window` preset `mobile`, then back to
+  `desktop`.
+- **VS Code (no built-in browser):** start the server with `python -m http.server 8080` in the
+  background, check with the automated tests and Playwright screenshots, and ask Tom to look at
+  http://localhost:8080/app.html in his own browser for anything visual.
+- **Cloud session (phone, PC may be off):** serve the folder with `python -m http.server 8080` and
+  test with Playwright. `node tests/run.js` starts its own server. Playwright is usually already
+  installed; don't `npm install` it again if `require('playwright')` works. Skip the localhost
+  link and give the live link once Pages has redeployed. Also push to the session's own branch
+  if the session was given one.
+- **If the Notion connector isn't available** anywhere: say so and put the full log entry text in
+  the reply so Tom can paste it. Never skip the entry silently.
+- **First time on a computer:** if `require('playwright')` fails, run `npm install` and
+  `npx playwright install chromium` once.
