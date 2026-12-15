@@ -1318,8 +1318,18 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   border-radius: 16px;
   box-shadow: var(--shadow-lg);
 }
+.bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
 .bar-title {
+  min-width: 0;
   padding: 0 6px;
+  border-radius: 8px;
+  cursor: text;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1328,6 +1338,18 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   font-weight: 600;
   text-align: center;
 }
+.bar-title[contenteditable="true"] {
+  flex: 1;
+  max-width: 320px;
+  text-overflow: clip;
+  outline: none;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  user-select: text;
+}
+.bar-head:has(.bar-title[contenteditable="true"]) .bar-edit { display: none; }
+.icon-btn.small.bar-edit { width: 36px; height: 36px; color: var(--muted); }
+.icon-btn.small.bar-edit svg { width: 16px; height: 16px; }
 /* Wraps onto two rows rather than hiding buttons off the edge */
 .table-menu.compact {
   position: static;

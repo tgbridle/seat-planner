@@ -204,7 +204,28 @@ function renderTableBar() {
   const table = isCompact() && !store.readOnly && ui.selectedTableId && findTable(store.plan, ui.selectedTableId);
   bar.hidden = !table;
   document.body.classList.toggle("table-bar-open", !!table);
-  bar.replaceChildren(...(table ? [el("span", "bar-title", table.name), renderMenu(table, true)] : []));
+  bar.replaceChildren(...(table ? [renderBarHead(table), renderMenu(table, true)] : []));
+}
+
+// The table's name with a pencil: tap either to rename it here, just above
+// the keyboard, where you can see what you type. (Renaming on the table
+// itself put the name behind this menu once the keyboard opened.)
+function renderBarHead(table) {
+  const head = el("div", "bar-head");
+  const title = el("span", "bar-title", table.name);
+  title.dataset.tname = table.id; // kept up to date when the name changes
+  title.title = "Rename table";
+  title.addEventListener("click", () => editTableName(title, table.id));
+  const pencil = iconButton("icon-btn small bar-edit", ICONS.pencil, "Rename table", () => editTableName(title, table.id));
+  head.append(title, pencil);
+  return head;
+}
+
+// Renames the selected table in the docked menu, if it's showing.
+function renameInTableBar() {
+  const title = document.querySelector("#tableBar:not([hidden]) .bar-title");
+  if (title) editTableName(title, ui.selectedTableId);
+  return !!title;
 }
 
 function showMenus() {
@@ -311,7 +332,8 @@ function renderTable(table) {
     wrap.addEventListener("pointerdown", e => { if (!e.target.closest(GUEST_PARTS)) selectTable(table.id); });
     hoverMenu(wrap, table.id);
     // With a mouse, click the name to rename. With a finger, the first tap
-    // just selects the table (so the keyboard doesn't pop up); tap again to rename.
+    // just selects the table (so the keyboard doesn't pop up); tap again to
+    // rename, in the docked menu where it isn't hidden by the keyboard.
     let renameOnClick = false;
     tname.title = "Click to rename table";
     tname.addEventListener("pointerdown", e => {
@@ -319,7 +341,7 @@ function renderTable(table) {
     });
     tname.addEventListener("click", e => {
       e.stopPropagation();
-      if (renameOnClick) editTableName(tname, table.id);
+      if (renameOnClick && !(isCompact() && renameInTableBar())) editTableName(tname, table.id);
     });
     const add = labelButton("add-pill", ICONS.plus, "Add guest", e => {
       e.stopPropagation();
