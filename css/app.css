@@ -355,15 +355,25 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .event-row:hover .icon-btn, .event-row .icon-btn:focus-visible { opacity: 1; }
 @media (hover: none) { .event-row .icon-btn { opacity: 0.7; } }
 
+/* "Coming soon" pill. It sits after its text and never breaks in two: when
+   the line is full (narrow phones, large text) it moves under the text whole.
+   It keeps its own look inside capitalised, spaced-out headings. */
 .soon {
-  margin-left: auto;
+  display: inline-block;
+  vertical-align: middle;
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--line);
   color: var(--muted);
   font-size: 0.7rem;
   font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
 }
+/* Room for "Sign in to save online" and its pill on one line, where the screen allows */
+#accountMenu { width: 300px; max-width: calc(100vw - 16px); }
 
 /* ---------- Layout ---------- */
 .layout {

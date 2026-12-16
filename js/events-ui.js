@@ -57,9 +57,11 @@ const accountMenu = bindPopover(document.getElementById("accountBtn"), document.
 function fillAccountMenu(menu) {
   const backup = labelButton("menu-item", ICONS.download, "Download a backup", () => { accountMenu.close(); downloadBackup(); });
   const restore = labelButton("menu-item", ICONS.upload, "Restore from a backup", () => { accountMenu.close(); restoreFile.click(); });
-  const signIn = labelButton("menu-item", ICONS.logout, "Sign in to save online");
+  // The pill goes inside the label, so it can move under the words on narrow screens
+  const signInLabel = el("span", null, "Sign in to save online ");
+  signInLabel.append(el("span", "soon", "Coming soon"));
+  const signIn = labelButton("menu-item", ICONS.logout, signInLabel);
   signIn.disabled = true;
-  signIn.append(el("span", "soon", "Coming soon"));
   menu.replaceChildren(
     el("div", "menu-label", "Your plans"),
     el("p", "menu-note", "Plans save automatically in this browser on this device. Download a backup to keep a copy, or to move your plans to another device."),
