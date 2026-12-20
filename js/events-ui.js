@@ -8,10 +8,10 @@ eventNameEl.addEventListener("click", editEventName);
 
 const eventMenu = bindPopover(document.getElementById("eventSwitch"), document.getElementById("eventMenu"), fillEventMenu);
 
-// A new, empty event, straight into naming it.
+// A new, empty event, then the starter menu (own plan, sample or guest list).
 function newEvent() {
   store.createEvent();
-  editEventName();
+  showWelcome();
 }
 document.getElementById("newEvent").addEventListener("click", newEvent);
 
@@ -47,8 +47,9 @@ async function deleteEvent(event) {
     danger: true,
   });
   if (ok) {
-    store.deleteEvent(event.id);
+    const fresh = store.deleteEvent(event.id);
     toast("Event deleted");
+    if (fresh) showWelcome(); // that was the last one, so a new event starts
   }
 }
 

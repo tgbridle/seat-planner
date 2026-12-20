@@ -1,16 +1,21 @@
 "use strict";
-// The welcome screen for first-time visitors, and the list of seating
+// The welcome / starter menu for new events, and the list of seating
 // conflicts with one-click fixes.
 
-// ----- Welcome -----
-// Shown once, on a first visit: start your own plan, explore the sample,
-// or import a guest list.
+// ----- Welcome / starter menu -----
+// Shown whenever a new, empty event starts: on a first visit, after "+" or
+// "New event", and when deleting the last event leaves a fresh one. Three
+// ways to begin: your own plan, the sample, or a guest list. Pressing
+// outside it, or Escape, closes it and leaves the empty event to fill in.
 
-function showWelcome() {
+function showWelcome({ firstVisit = false } = {}) {
+  const startedId = store.eventId;
   const body = el("div", "dialog-body welcome");
   body.append(
-    el("h2", "serif", "Welcome to Seat Planner"),
-    el("p", null, "Arrange your guests around tables, note who should (and shouldn't) sit together, and we'll flag anything that clashes."),
+    el("h2", "serif", firstVisit ? "Welcome to Seat Planner" : "Start your new event"),
+    el("p", null, firstVisit
+      ? "Arrange your guests around tables, note who should (and shouldn't) sit together, and we'll flag anything that clashes."
+      : "How would you like to begin? You can also close this and start from the empty plan."),
   );
   const choices = el("div", "welcome-choices");
   const choice = (icon, title, detail, run) => {
@@ -23,9 +28,16 @@ function showWelcome() {
     b.addEventListener("click", () => { closeDialog(); run(); });
     return b;
   };
+  // The sample is an event of its own, so it takes the place of the empty
+  // one just made, rather than leaving an "Untitled event" behind.
+  const sampleInstead = () => {
+    const unused = store.eventId === startedId && !store.canUndo;
+    openSample();
+    if (unused) store.deleteEvent(startedId);
+  };
   choices.append(
     choice(ICONS.plus, "Start my plan", "One table to begin with. Add guests and tables as you go.", () => editEventName()),
-    choice(ICONS.sparkle, "Explore a sample wedding", "36 guests, five tables and a seating clash to fix.", openSample),
+    choice(ICONS.sparkle, "Explore a sample wedding", "36 guests, five tables and a seating clash to fix.", sampleInstead),
     choice(ICONS.upload, "Add my guest list", "Paste the names, or use a spreadsheet.", startImport),
   );
   body.append(choices, el("p", "hint", "Everything saves automatically in this browser."));

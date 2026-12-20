@@ -97,7 +97,7 @@ async function start() {
   else if (location.hash === "#sample") { // "Try a sample wedding" from the home page
     history.replaceState(null, "", location.pathname);
     openSample();
-  } else if (firstVisit) showWelcome();
+  } else if (firstVisit) showWelcome({ firstVisit: true });
 }
 
 // Pasting a different share link into the address bar.

@@ -164,13 +164,16 @@ const store = (() => {
       addEvent(saved);
     },
 
+    // Returns true when it was the last event and a new, empty one started.
     deleteEvent(id) {
       storage.deletePlan(id);
       account.events = account.events.filter(e => e.id !== id);
       storage.saveAccount(account);
-      if (id !== eventId) { emit("saved"); return; }
+      if (id !== eventId) { emit("saved"); return false; }
       const next = sortedEvents()[0];
-      if (!next || !openEvent(next.id)) addEvent(createPlan("Untitled event"));
+      if (next && openEvent(next.id)) return false;
+      addEvent(createPlan("Untitled event"));
+      return true; // a new, empty event took its place
     },
 
     // Shows a plan from a share link, without saving it anywhere.

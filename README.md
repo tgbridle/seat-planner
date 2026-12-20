@@ -25,6 +25,7 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - Guests can come in groups (like "Family" or "Uni mates") with no fixed template: a two-column spreadsheet of names and groups (headings optional, either column first), or a pasted list with a heading above each group, "Sarah Jones - Uni", "Sarah Jones (Uni)" or "Uni: Sarah, Tom". Each group can then get its own table, named after it, with big groups shared across tables. A list without groups goes on one big table by default; choose more tables and people are shared evenly between them, in list order.
 - Set the venue capacity and see how many places are left.
 - Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
+- Every new event (the first visit, "+", "New event", or deleting the last event) starts with a menu of three ways to begin: your own plan, the sample wedding, or a guest list. Press outside it or Escape to start from the empty plan instead.
 - Explore a sample wedding, share a view-only link, and send feedback.
 - On phones, "Table plan" and "Guest list" tabs switch between the floor plan and the guest list, each using the whole screen. Adding a table from the guest list keeps you on the list. Adding a guest opens a panel just above the keyboard, over a dimmed screen. To rename a table, tap the pencil (or the name) in its options at the bottom of the screen; the name is edited there, just above the keyboard, so it stays in view.
 - A short loading screen shows while the app starts, so a half-built page never appears.
@@ -60,7 +61,7 @@ Plain HTML, CSS and JavaScript, with no framework and no build step.
 | `js/events-ui.js` | Switching events, backups, the "Saved" indicator |
 | `js/import.js` | Importing a guest list from a spreadsheet |
 | `js/share.js` | Share links and the view-only mode |
-| `js/dialogs.js` | The welcome screen and the conflicts list |
+| `js/dialogs.js` | The welcome / starter menu for new events, and the conflicts list |
 | `js/feedback.js` | The feedback form (sent to a Google Form) |
 | `js/main.js` | Starts the app and connects everything |
 

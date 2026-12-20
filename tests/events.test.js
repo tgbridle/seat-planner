@@ -16,14 +16,16 @@ const SAMPLE = "Emma & James's Wedding (sample)";
     const start = (await names()).length;
     ok(await current() === SAMPLE, `${screen}: the sample wedding is open`);
 
-    // "+" next to the event name: a new event, straight into naming it
+    // "+" next to the event name: a new event, the starter menu, then naming it
     await page.click('#newEvent');
+    await page.waitForTimeout(200);
+    await page.locator('#dialog .welcome-choice', { hasText: 'Start my plan' }).click();
     await page.waitForTimeout(200);
     await page.keyboard.press('Control+a');
     await page.keyboard.type('Office Party');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(200);
-    ok(await current() === 'Office Party' && (await names()).length === start + 1, `${screen}: "+" makes a new event and names it`);
+    ok(await current() === 'Office Party' && (await names()).length === start + 1, `${screen}: "+" makes a new event, and Start my plan names it`);
     ok(await page.evaluate(() => store.plan.tables.length === 1 && allGuests(store.plan).length === 0), `${screen}: a new event starts with one empty table`);
     await page.evaluate(() => addGuest(store.plan.tables[0].id, 0, 'Olive Office'));
 
