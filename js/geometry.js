@@ -6,7 +6,8 @@
 const GAP = 28;      // table edge to seat centre
 const SPACING = 100; // room per seat along a table edge
 const GRID = 22;     // dot spacing; tables snap to it
-const MARGIN = 16;   // minimum space between tables
+const MARGIN = 16;   // minimum space between tables side by side
+const ROW_GAP = 8;   // minimum space between names, one table above another
 
 const snap = v => Math.round(v / GRID) * GRID;
 
@@ -144,26 +145,32 @@ function contentBounds(plan) {
   };
 }
 
-// Would this table, centred at (x, y), touch another table? Each table's
-// box covers its seats and names, plus a MARGIN gap all round, so tables
-// can't be pushed into each other.
-function collides(plan, table, x, y) {
-  const g = geometry(table);
-  const left = x - g.cx, top = y - g.cy, right = left + g.width, bottom = top + g.height;
+// Would this table, centred at (x, y), touch another table? Side by side,
+// tables keep a MARGIN between their boxes. One above another, only their
+// seats and names count, with ROW_GAP between: the menu's space doesn't, as
+// the menu shows over whatever is below, only for the table in use.
+// `roomy` counts the menu's space too, for tables laid out automatically.
+function collides(plan, table, x, y, roomy = false) {
+  const area = (t, at) => {
+    const b = box({ ...t, ...at });
+    return roomy ? b : { ...b, top: b.top + PAD, bottom: b.bottom - PAD - MENU_H };
+  };
+  const gap = roomy ? MARGIN : ROW_GAP;
+  const a = area(table, { x, y });
   return plan.tables.some(t => {
     if (t === table || t.id === table.id || t.x == null) return false;
-    const o = box(t);
-    return left < o.right + MARGIN && o.left < right + MARGIN && top < o.bottom + MARGIN && o.top < bottom + MARGIN;
+    const o = area(t);
+    return a.left < o.right + MARGIN && o.left < a.right + MARGIN && a.top < o.bottom + gap && o.top < a.bottom + gap;
   });
 }
 
 // A free grid spot for a table.
 // With `near`: the free spot closest to that point.
-// Without: the next spot in reading order (rows left to right, top to
+// Without: the next roomy spot in reading order (rows left to right, top to
 // bottom), keeping rows about as wide as the plan already is.
 function findFreeSpot(plan, table, near) {
   const g = geometry(table);
-  const fits = (x, y) => !collides(plan, table, x, y);
+  const fits = (x, y) => !collides(plan, table, x, y, !near);
 
   if (near) {
     // Check rings of grid points around `near`, nearest ring first.
