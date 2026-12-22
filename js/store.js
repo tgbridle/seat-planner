@@ -218,12 +218,22 @@ function removeGuest(guestId) {
   });
 }
 
-// Deletes several guests at once (one undo step).
-function deleteGuests(ids) {
+// Deletes several guests and tables at once (one undo step). Anyone else at
+// those tables moves to the unseated list. A plan always has a table, so
+// deleting them all leaves a new, empty one.
+function deleteFromPlan(guestIds, tableIds = []) {
   store.commit(p => {
-    for (const id of ids) {
+    for (const id of guestIds) {
       const found = locateGuest(p, id);
       if (found) takeOut(found);
+    }
+    const going = p.tables.filter(t => tableIds.includes(t.id));
+    p.unseated.push(...going.flatMap(guestsOf));
+    p.tables = p.tables.filter(t => !going.includes(t));
+    if (!p.tables.length) {
+      const fresh = createPlan("");
+      p.tables = fresh.tables;
+      p.nextTable = fresh.nextTable;
     }
   });
 }

@@ -34,7 +34,7 @@ const ok = (c, m) => console.log((c ? 'PASS ' : 'FAIL ') + m);
     ok(await total() === t0, `${n}: undo brings both back`);
     // whole list
     await tap(p.locator('.list-tools button', { hasText: 'Select' })); await p.waitForTimeout(150);
-    await tap(p.locator('.list-tools button', { hasText: 'Select all' })); await p.waitForTimeout(150);
+    await tap(p.locator('.list-tools button', { hasText: 'All guests' })); await p.waitForTimeout(150);
     await tap(p.locator('.select-bar button.danger')); await p.waitForTimeout(300);
     const d2 = await p.locator('#dialog').innerText();
     ok(/Delete the whole guest list\?/.test(d2) && /Delete everyone/.test(d2), `${n}: whole list warning: ${d2.replace(/\n+/g, ' | ')}`);

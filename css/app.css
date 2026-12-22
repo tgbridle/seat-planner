@@ -1583,11 +1583,26 @@ button.conflict-badge:hover { filter: brightness(1.1); transform: scale(1.08); }
 .group.just-added { animation: just-added 1.6s ease-out; }
 
 .group-foot { display: flex; align-items: center; justify-content: space-between; }
-.clear-table { opacity: 0; color: var(--muted); }
-.group:hover .clear-table, .group.selected .clear-table, .clear-table:focus-visible { opacity: 1; }
-.clear-table:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
-.clear-table:disabled { visibility: hidden; }
-@media (hover: none) { .clear-table { opacity: 0.7; } }
+.clear-table {
+  margin-left: auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.clear-table[hidden] { display: none; }
+.clear-table:hover { background: var(--accent-soft); }
+.clear-table, .remove-table { opacity: 0; color: var(--muted); }
+.group:hover :is(.clear-table, .remove-table), .group.selected :is(.clear-table, .remove-table),
+.clear-table:focus-visible, .remove-table:focus-visible { opacity: 1; }
+.remove-table:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.group .remove-table:disabled { opacity: 0; } /* the only table left has to stay */
+@media (hover: none) {
+  .clear-table, .remove-table { opacity: 0.7; }
+  .clear-table { min-height: 36px; }
+  .icon-btn.small.remove-table { width: 36px; height: 36px; }
+  .icon-btn.small.remove-table svg { width: 17px; height: 17px; }
+}
 
 /* ---------- Full guest list ---------- */
 .dialog.wide { width: min(780px, calc(100vw - 32px)); }
@@ -1624,11 +1639,17 @@ button.conflict-badge:hover { filter: brightness(1.1); transform: scale(1.08); }
   .gl-table th:nth-child(3), .gl-table td:nth-child(3) { display: none; } /* notes: tap a guest to see them */
 }
 
-/* ---------- Deleting guests: Select mode in the guest list ---------- */
-.list-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 30px; padding: 0 6px 4px 10px; }
+/* ---------- Deleting guests and tables: Select mode in the guest list ---------- */
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; min-height: 30px; padding: 0 6px 4px 10px; }
 .list-tools:empty { display: none; }
-.list-tools-note { flex: 1; color: var(--muted); font-size: 0.85rem; }
+.pick-all { display: inline-flex; align-items: center; min-height: 36px; font-size: 0.85rem; font-weight: 500; white-space: nowrap; }
+.pick-all .pick { margin: 0 5px 0 0; }
+.pick-everything { margin-left: auto; padding-inline: 10px; }
+.selecting .list-tools { padding-inline: 2px; }
 .row.pickable { padding-left: 2px; }
+.group-head.pickable { padding: 4px 0 4px 2px; border-radius: 8px; cursor: pointer; }
+.group-head.pickable:hover { background: var(--accent-soft); }
+.group-head.pickable .tname { padding: 0; cursor: inherit; }
 .pick {
   flex: none;
   display: inline-flex;
@@ -1642,10 +1663,10 @@ button.conflict-badge:hover { filter: brightness(1.1); transform: scale(1.08); }
   color: #fff;
 }
 .pick svg { width: 14px; height: 14px; stroke-width: 3; }
-.row.picked .pick { background: var(--danger); border-color: var(--danger); }
-.row.picked .gname { color: var(--danger); }
+.picked > .pick { background: var(--danger); border-color: var(--danger); }
+.row.picked .gname, .group-head.picked .tname { color: var(--danger); }
 /* Other list controls step aside while selecting */
-.selecting .auto-seat, .selecting .add-guest-row, .selecting .clear-table { display: none; }
+.selecting .auto-seat, .selecting .add-guest-row { display: none; }
 .select-bar {
   position: sticky;
   bottom: 0;

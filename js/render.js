@@ -10,8 +10,9 @@ const ui = {
   cardSource: "floor",   // where the card opened: "floor" or "panel"
   conflicts: [],         // broken seating preferences, worked out on each redraw
   marks: { guests: new Set(), tables: new Map() }, // who and which tables they involve
-  selecting: false,      // the guest list is in Select mode (tick names to delete)
+  selecting: false,      // the guest list is in Select mode (tick guests and tables to delete)
   picked: new Set(),     // the guests ticked in Select mode
+  pickedTables: new Set(), // and the tables
 };
 
 // Phones and touch screens: the table menu docks at the bottom of the
@@ -36,16 +37,17 @@ function render() {
   ui.marks = conflictMarks(ui.conflicts);
   renderStats(p);
   roomEl.replaceChildren(...p.tables.map(renderTable));
-  if (store.readOnly || !allGuests(p).length) ui.selecting = false;
-  const ids = new Set(allGuests(p).map(g => g.id));
-  ui.picked = new Set([...ui.picked].filter(id => ui.selecting && ids.has(id)));
+  if (!canSelect(p)) ui.selecting = false;
+  const stillThere = (picked, items) => new Set(items.map(x => x.id).filter(id => ui.selecting && picked.has(id)));
+  ui.picked = stillThere(ui.picked, allGuests(p));
+  ui.pickedTables = stillThere(ui.pickedTables, p.tables);
   document.body.classList.toggle("selecting", ui.selecting);
   listEl.replaceChildren(
     ...(store.readOnly ? [] : [renderListTools(p)]),
     renderUnseated(p),
     ...p.tables.map(renderGroup),
     ...(store.readOnly || ui.selecting ? [] : [renderAddTableRow()]),
-    ...(ui.selecting ? [renderSelectBar(p)] : []),
+    ...(ui.selecting ? [renderSelectBar()] : []),
   );
   selectTable(ui.selectedTableId);
   updateHistoryButtons();
@@ -429,6 +431,17 @@ function renderTable(table) {
   return wrap;
 }
 
+// The bin for a table: in its options on the plan, and in the guest list.
+function removeTableButton(className, table) {
+  const del = iconButton(className, ICONS.trash,
+    guestsOf(table).length ? "Remove table (its guests move to the unseated guest list)" : "Remove table", () => confirmRemoveTable(table));
+  if (store.plan.tables.length === 1) {
+    del.disabled = true;
+    del.title = "You need at least one table";
+  }
+  return del;
+}
+
 // An empty table goes straight away; one with guests asks first.
 async function confirmRemoveTable(table) {
   const n = guestsOf(table).length;
@@ -468,12 +481,7 @@ function renderMenu(table, compact = false) {
   more.disabled = n >= MAX_SEATS;
 
   const copy = iconButton("menu-btn icon", ICONS.copy, "Duplicate table (same shape and seats)", () => focusTable(duplicateTable(table.id)));
-  const del = iconButton("menu-btn icon danger", ICONS.trash,
-    guestCount ? "Remove table (its guests move to the unseated guest list)" : "Remove table", () => confirmRemoveTable(table));
-  if (store.plan.tables.length === 1) {
-    del.disabled = true;
-    del.title = "You need at least one table";
-  }
+  const del = removeTableButton("menu-btn icon danger", table);
 
   menu.append(
     group(...shapes), el("span", "menu-sep"),
@@ -532,7 +540,10 @@ function renderGroup(table) {
   head.append(tname, count);
   group.append(head, renderRows(guests, table.id, "No guests yet. Drag someone here."));
 
-  if (editable) {
+  if (editable && ui.selecting) {
+    // Select mode: tap the table's heading to tick it (not its guests)
+    head.prepend(pickBox(head, ui.pickedTables.has(table.id), () => togglePicked(ui.pickedTables, table.id)));
+  } else if (editable) {
     const handle = el("span", "handle", "⋮⋮");
     handle.title = "Drag to reorder the list";
     head.prepend(handle);
@@ -548,14 +559,16 @@ function renderGroup(table) {
     tname.addEventListener("click", () => editTableName(tname, table.id));
     head.append(iconButton("icon-btn small edit-name", ICONS.pencil, "Rename table", () => editTableName(tname, table.id)));
 
-    // Bottom right: send everyone at this table back to the unseated list.
-    const clear = iconButton("icon-btn small clear-table", ICONS.trash, "Unseat everyone at this table", () => {
+    // Bottom right: send everyone at this table back to the unseated list,
+    // or remove the table.
+    const clear = textButton("clear-table", "Unseat all", () => {
       const moved = clearTable(table.id);
       toast(`Moved ${plural(moved, "guest")} to the guest list`, { label: "Undo", run: () => store.undo() });
     });
-    clear.disabled = guests.length === 0;
+    clear.title = "Move everyone at this table to the unseated guest list";
+    clear.hidden = guests.length === 0;
     const foot = el("div", "group-foot");
-    foot.append(addGuestRow(table.id), clear);
+    foot.append(addGuestRow(table.id), clear, removeTableButton("icon-btn small remove-table", table));
     group.append(foot);
   }
   return group;
@@ -610,18 +623,7 @@ function renderRows(guests, tableId, emptyText) {
 
     if (editable && ui.selecting) {
       // Select mode: tap a name to tick it
-      const picked = ui.picked.has(g.id);
-      row.classList.add("pickable");
-      row.classList.toggle("picked", picked);
-      const box = el("span", "pick");
-      box.innerHTML = picked ? ICONS.check : "";
-      row.setAttribute("role", "checkbox");
-      row.setAttribute("aria-checked", String(picked));
-      row.tabIndex = 0;
-      const toggle = () => { picked ? ui.picked.delete(g.id) : ui.picked.add(g.id); render(); };
-      row.addEventListener("click", toggle);
-      row.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target === row) { e.preventDefault(); toggle(); } });
-      row.append(box, name, ...marks);
+      row.append(pickBox(row, ui.picked.has(g.id), () => togglePicked(ui.picked, g.id)), name, ...marks);
     } else if (editable) {
       const handle = el("span", "handle", "⋮⋮");
       handle.title = "Drag to move";
@@ -642,73 +644,152 @@ function renderRows(guests, tableId, emptyText) {
   return rows;
 }
 
-// ----- Deleting guests -----
-// "Select" at the top of the guest list ticks names to delete, one, some
-// or everyone, with a warning before anything goes.
+// ----- Deleting guests and tables -----
+// "Select" at the top of the guest list ticks guests and tables to delete,
+// one, some or everything, with a warning before anything goes.
+
+// A tick box, and what makes `node` work as one.
+function pickBox(node, picked, toggle) {
+  const box = el("span", "pick");
+  box.innerHTML = picked ? ICONS.check : "";
+  node.classList.add("pickable");
+  node.classList.toggle("picked", picked);
+  node.setAttribute("role", "checkbox");
+  node.setAttribute("aria-checked", String(picked));
+  node.tabIndex = 0;
+  node.addEventListener("click", toggle);
+  node.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target === node) { e.preventDefault(); toggle(); } });
+  return box;
+}
+
+function togglePicked(set, id) {
+  set.has(id) ? set.delete(id) : set.add(id);
+  render();
+}
 
 function renderListTools(p) {
   const tools = el("div", "list-tools");
-  const total = allGuests(p).length;
-  if (!total) return tools;
+  if (!canSelect(p)) return tools;
   if (!ui.selecting) {
-    const select = textButton("btn small", "Select", () => { ui.selecting = true; ui.picked.clear(); closeCard(); render(); });
-    select.title = "Tick guests to delete them";
+    const select = textButton("btn small", "Select", () => { ui.selecting = true; ui.picked.clear(); ui.pickedTables.clear(); closeCard(); render(); });
+    select.title = "Tick guests and tables to delete them";
     tools.append(select);
     return tools;
   }
-  const all = ui.picked.size === total;
+  const guestIds = allGuests(p).map(g => g.id), tableIds = p.tables.map(t => t.id);
+  const allGuestsPicked = ui.picked.size === guestIds.length, allTablesPicked = ui.pickedTables.size === tableIds.length;
+  const pickGuests = on => { ui.picked = new Set(on ? guestIds : []); };
+  const pickTables = on => { ui.pickedTables = new Set(on ? tableIds : []); };
+
+  // "All guests" and "All tables", so one kind can go and the other stay
+  const kind = (label, picked, pick) => {
+    const b = el("button", "pick-all");
+    b.type = "button";
+    b.append(pickBox(b, picked, () => { pick(!picked); render(); }), label);
+    return b;
+  };
+  const all = allGuestsPicked && allTablesPicked;
+  if (guestIds.length) tools.append(kind("All guests", allGuestsPicked, pickGuests));
   tools.append(
-    el("span", "list-tools-note", "Tap names to select them"),
-    textButton("btn small", all ? "Select none" : "Select all", () => {
-      ui.picked = all ? new Set() : new Set(allGuests(p).map(g => g.id));
-      render();
-    }),
+    kind("All tables", allTablesPicked, pickTables),
+    textButton("btn small pick-everything", all ? "Select none" : "Select all", () => { pickGuests(!all); pickTables(!all); render(); }),
   );
   return tools;
 }
 
-function renderSelectBar(p) {
-  const n = ui.picked.size;
+// Nothing to pick in a plan that's just one empty table.
+const canSelect = p => !store.readOnly && (allGuests(p).length > 0 || p.tables.length > 1);
+
+// "2 guests", "1 table" or "2 guests and 1 table"
+function countPicked(guests, tables) {
+  return [guests && plural(guests, "guest"), tables && plural(tables, "table")].filter(Boolean).join(" and ");
+}
+
+function renderSelectBar() {
+  const guests = ui.picked.size, tables = ui.pickedTables.size, n = guests + tables;
+  const both = guests && tables;
   const bar = el("div", "select-bar");
-  const del = textButton("btn danger", n ? `Delete ${plural(n, "guest")}` : "Delete", () => askToDelete([...ui.picked]));
+  // With both kinds the count says which, and the button stays short to fit a phone
+  const del = textButton("btn danger", n && !both ? `Delete ${countPicked(guests, tables)}` : "Delete",
+    () => askToDelete([...ui.picked], [...ui.pickedTables]));
   del.disabled = !n;
-  bar.append(el("span", "select-count", `${n} selected`), textButton("btn", "Cancel", stopSelecting), del);
+  bar.append(el("span", "select-count", both ? countPicked(guests, tables) : `${n} selected`), textButton("btn", "Cancel", stopSelecting), del);
   return bar;
 }
 
 function stopSelecting() {
   ui.selecting = false;
   ui.picked.clear();
+  ui.pickedTables.clear();
   render();
 }
 
-// Asks first, then deletes the guests (their seats stay, empty) and their
-// seating preferences. Undo brings them all back.
-async function askToDelete(ids) {
+// The warning's title, message and button for these guests and tables.
+function deleteWarning(p, guests, tables) {
+  const total = allGuests(p).length;
+  const everyone = guests.length === total && total > 1;
+  const everyTable = tables.length === p.tables.length;
+  const undo = " You can undo straight after" + (everyone || everyTable ? ", or download a backup first (person icon, top right)." : ".");
+  const guestDetails = "with their seating preferences and notes.";
+  const shortList = (items, word) => items.length <= 3 ? listNames(items.map(x => x.name))
+    : `${items.slice(0, 3).map(x => x.name).join(", ")} and ${plural(items.length - 3, word)}`;
+
+  if (!tables.length) {
+    const seated = guests.filter(g => locateGuest(p, g.id).table).length;
+    if (everyone) {
+      return {
+        title: "Delete the whole guest list?",
+        message: `All ${total} guests will be deleted from this plan, ${guestDetails} Your tables stay, empty.${undo}`,
+        confirmText: "Delete everyone",
+      };
+    }
+    return {
+      title: guests.length === 1 ? `Delete ${guests[0].name}?` : `Delete ${plural(guests.length, "guest")}?`,
+      message: `${shortList(guests, "other")} will be deleted from this plan, ${guestDetails}`
+        + (seated ? ` ${seated === guests.length ? (guests.length === 1 ? "Their seat stays" : "Their seats stay") : "Any seats they had stay"}, empty.` : "") + undo,
+      confirmText: guests.length === 1 ? "Delete guest" : `Delete ${plural(guests.length, "guest")}`,
+    };
+  }
+
+  // Guests at these tables who aren't being deleted themselves
+  const going = new Set(guests.map(g => g.id));
+  const staying = tables.flatMap(guestsOf).filter(g => !going.has(g.id)).length;
+  const after = (staying ? ` ${plural(staying, "guest")} sat there ${staying === 1 ? "moves" : "move"} to the ${UNSEATED_LABEL}.` : "")
+    + (everyTable ? " You'll have one new, empty table to start from." : "") + undo;
+  const what = countPicked(guests.length, tables.length);
+  if (guests.length) {
+    const everything = everyTable && guests.length === total;
+    return {
+      title: everything ? "Delete all guests and tables?" : `Delete ${what}?`,
+      message: `${what} will be deleted from this plan. Guests are deleted ${guestDetails}${after}`,
+      confirmText: everything ? "Delete everything" : "Delete",
+    };
+  }
+  return {
+    title: everyTable && tables.length > 1 ? "Delete all your tables?" : tables.length === 1 ? `Delete ${tables[0].name}?` : `Delete ${what}?`,
+    message: `${shortList(tables, "other")} will be deleted from this plan.${after}`,
+    confirmText: tables.length === 1 ? "Delete table" : `Delete ${what}`,
+  };
+}
+
+// Asks first, then deletes the guests (with their seating preferences) and
+// tables. Undo brings them all back.
+async function askToDelete(guestIds, tableIds = []) {
   const p = store.plan;
-  const guests = allGuests(p).filter(g => ids.includes(g.id));
-  if (!guests.length) return;
-  const everyone = guests.length === allGuests(p).length && guests.length > 1;
-  const names = guests.slice(0, 3).map(g => g.name);
-  const who = guests.length <= 3 ? listNames(names) : `${names.join(", ")} and ${plural(guests.length - 3, "other")}`;
-  const seated = guests.filter(g => locateGuest(p, g.id).table).length;
-  const ok = await confirmDialog({
-    title: everyone ? "Delete the whole guest list?"
-      : guests.length === 1 ? `Delete ${guests[0].name}?` : `Delete ${plural(guests.length, "guest")}?`,
-    message: (everyone ? `All ${guests.length} guests will be deleted from this plan, with their seating preferences and notes. Your tables stay, empty.`
-      : `${who} will be deleted from this plan, with their seating preferences and notes.`
-        + (seated ? ` ${seated === guests.length ? (guests.length === 1 ? "Their seat stays" : "Their seats stay") : "Any seats they had stay"}, empty.` : ""))
-      + (everyone ? " You can undo straight after, or download a backup first (person icon, top right)." : " You can undo straight after."),
-    confirmText: everyone ? "Delete everyone" : guests.length === 1 ? "Delete guest" : `Delete ${plural(guests.length, "guest")}`,
-    danger: true,
-  });
-  if (!ok) return;
-  const gone = new Set(guests.map(g => g.id));
-  if (ui.cardGuestId && gone.has(ui.cardGuestId)) closeCard(false);
+  const guests = allGuests(p).filter(g => guestIds.includes(g.id));
+  const tables = p.tables.filter(t => tableIds.includes(t.id));
+  if (!guests.length && !tables.length) return;
+  if (!await confirmDialog({ ...deleteWarning(p, guests, tables), danger: true })) return;
+  const gone = guests.map(g => g.id);
+  const everyTable = tables.length === p.tables.length;
+  if (ui.cardGuestId && gone.includes(ui.cardGuestId)) closeCard(false);
   ui.selecting = false;
   ui.picked.clear();
-  deleteGuests([...gone]);
-  toast(guests.length === 1 ? `Deleted ${guests[0].name}` : `Deleted ${plural(guests.length, "guest")}`, { label: "Undo", run: () => store.undo() });
+  ui.pickedTables.clear();
+  deleteFromPlan(gone, tables.map(t => t.id));
+  if (everyTable) viewport.fit(); // bring the new, empty table into view
+  const what = guests.length + tables.length === 1 ? (guests[0] || tables[0]).name : countPicked(guests.length, tables.length);
+  toast(`Deleted ${what}`, { label: "Undo", run: () => store.undo() });
 }
 
 // "Anna", "Anna and Ben", "Anna, Ben and Cat"

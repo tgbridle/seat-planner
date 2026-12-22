@@ -117,8 +117,8 @@ async function section(name, run) {
     ok(plan().rules.some(r => r.a === guest('Rachel Kim').id || r.b === guest('Rachel Kim').id), '...and keeps their seating preferences');
 
     const gone = ['Rachel Kim', 'Mark Evans'].map(n => guest(n).id);
-    app.deleteGuests(gone);
-    ok(!guest('Rachel Kim') && !guest('Mark Evans'), 'deleteGuests removes them from the plan');
+    app.deleteFromPlan(gone);
+    ok(!guest('Rachel Kim') && !guest('Mark Evans'), 'deleteFromPlan removes them from the plan');
     ok(!plan().rules.some(r => gone.includes(r.a) || gone.includes(r.b)), '...and the seating preferences that mentioned them');
     app.store.undo();
     ok(!!guest('Rachel Kim') && plan().rules.some(r => gone.includes(r.a)), 'Undo brings back the deleted guests and their preferences');
@@ -151,6 +151,18 @@ async function section(name, run) {
 
     app.removeTable(table('Uni Friends').id);
     ok(!table('Uni Friends') && plan().unseated.length === n + 13, 'removing a table moves its guests to the guest list');
+
+    // Guests and tables together: one undo step, and nobody else is lost
+    const work = table('Work'), workGuests = app.guestsOf(work), before = JSON.stringify(plan()), unseatedBefore = plan().unseated.length;
+    app.deleteFromPlan([workGuests[0].id], [work.id]);
+    ok(!table('Work') && !app.allGuests(plan()).some(g => g.id === workGuests[0].id) && plan().unseated.length === unseatedBefore + workGuests.length - 1, 'deleting a table and one of its guests keeps the others, unseated');
+    app.store.undo();
+    ok(JSON.stringify(plan()) === before, '...and one undo brings it all back');
+    const everyone = app.allGuests(plan()).length;
+    app.deleteFromPlan([], plan().tables.map(t => t.id));
+    ok(plan().tables.length === 1 && plan().tables[0].name === 'Table 1' && plan().tables[0].x != null && plan().unseated.length === everyone, 'deleting every table leaves one new, empty table and keeps all the guests');
+    ok(!!app.normalizePlan(JSON.parse(JSON.stringify(plan()))), '...so the plan still opens');
+    app.store.undo();
 
     const ids = app.addTables(3, 'oval', 10);
     ok(ids.length === 3 && ids.every(id => { const t = plan().tables.find(x => x.id === id); return t.shape === 'oval' && t.seats.length === 10; }), 'addTables adds several tables of a shape and size');
