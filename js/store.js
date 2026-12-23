@@ -230,11 +230,7 @@ function deleteFromPlan(guestIds, tableIds = []) {
     const going = p.tables.filter(t => tableIds.includes(t.id));
     p.unseated.push(...going.flatMap(guestsOf));
     p.tables = p.tables.filter(t => !going.includes(t));
-    if (!p.tables.length) {
-      const fresh = createPlan("");
-      p.tables = fresh.tables;
-      p.nextTable = fresh.nextTable;
-    }
+    keepATable(p);
   });
 }
 
@@ -355,22 +351,12 @@ function duplicateTable(tableId) {
   return id;
 }
 
-// Sets how many chairs a table has, adding empty ones or taking empty ones
-// away. It can't go below the number of people sat there, or above
-// MAX_SEATS. Returns the number it ended up with. New chairs go along the
-// sides; an empty end chair is the first to go.
+// Sets how many chairs a table has (see resizeTable). Returns the number it
+// ended up with.
 function setSeats(tableId, count) {
-  const table = findTable(store.plan, tableId);
-  const target = clamp(Math.round(count), Math.max(1, guestsOf(table).length), MAX_SEATS);
-  store.commit(p => {
-    const t = findTable(p, tableId);
-    while (t.seats.length < target) t.seats.splice(sideRange(t)[1], 0, null);
-    while (t.seats.length > target) {
-      if (dropEmptyEnd(t, "right") || dropEmptyEnd(t, "left")) continue;
-      t.seats.splice(emptySideChair(t), 1);
-    }
-  });
-  return target;
+  let target;
+  store.commit(p => { target = resizeTable(findTable(p, tableId), count); });
+  return target ?? findTable(store.plan, tableId).seats.length;
 }
 
 const changeSeats = (tableId, delta) => setSeats(tableId, findTable(store.plan, tableId).seats.length + delta);
@@ -410,17 +396,9 @@ function reorderTable(tableId, anchorId, after) {
 // best suit their seating preferences. Returns { seated, left }: how many
 // were seated and how many still need a seat.
 function autoSeatUnseated() {
-  let seated = 0, left = 0;
-  store.commit(p => {
-    for (const guest of [...p.unseated]) {
-      const table = tableWithRoomFor(p, guest.id);
-      if (!table) { left++; continue; }
-      p.unseated.splice(p.unseated.indexOf(guest), 1);
-      table.seats[bestSeatAt(p, table, guest.id)] = guest;
-      seated++;
-    }
-  });
-  return { seated, left };
+  let result = { seated: 0, left: 0 };
+  store.commit(p => { result = seatUnseated(p); });
+  return result;
 }
 
 // Everyone at a table goes back to the unseated list; the table stays.
@@ -451,39 +429,16 @@ function setNote(guestId, note) {
 
 // A new preference replaces any that contradict it for the same two people.
 function addRule(type, a, b) {
-  store.commit(p => {
-    const pair = r => (r.a === a && r.b === b) || (r.a === b && r.b === a);
-    const kept = p.rules.filter(r => !(pair(r) && OPPOSITE_RULES[type].includes(r.type)));
-    p.rules = cleanRules(p, [...kept, { id: uid(), type, a, b }]);
-  });
+  store.commit(p => putRule(p, type, a, b));
 }
 
 function removeRule(ruleId) {
   store.commit(p => { p.rules = p.rules.filter(r => r.id !== ruleId); });
 }
 
-// Moves guest a into a seat beside guest b: an empty one if there is one,
-// otherwise swapping with whoever sits beside b (they take a's old place).
+// Moves guest a into a seat beside guest b (see placeNextTo).
 function seatNextTo(aId, bId) {
-  store.commit(p => {
-    const a = locateGuest(p, aId), b = locateGuest(p, bId);
-    if (!a || !b || !b.table) return;
-    const table = b.table;
-    const spots = neighbourSeats(table, b.index);
-    if (a.table === table && spots.includes(a.index)) return;
-    const empty = spots.find(j => !table.seats[j]);
-    if (empty != null) {
-      takeOut(a);
-      table.seats[empty] = a.guest;
-    } else if (spots.length) {
-      const j = spots[0];
-      a.list[a.index] = table.seats[j];
-      table.seats[j] = a.guest;
-    } else { // a one-seat table: add a chair beside b
-      takeOut(a);
-      table.seats.splice(b.index + 1, 0, a.guest);
-    }
-  });
+  store.commit(p => { placeNextTo(p, aId, bId); });
 }
 
 // Moves guest a to a seat at the same table that isn't beside guest b:

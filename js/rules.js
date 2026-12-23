@@ -99,6 +99,53 @@ function conflictFixes({ rule, a, b }) {
   return fixes;
 }
 
+// Adds a preference. It replaces any that contradict it for the same two
+// people.
+function putRule(plan, type, a, b) {
+  const pair = r => (r.a === a && r.b === b) || (r.a === b && r.b === a);
+  const kept = plan.rules.filter(r => !(pair(r) && OPPOSITE_RULES[type].includes(r.type)));
+  plan.rules = cleanRules(plan, [...kept, { id: uid(), type, a, b }]);
+}
+
+// Moves guest a into a seat beside guest b: an empty one if there is one,
+// otherwise swapping with whoever sits beside b (they take a's old place).
+// Returns false if b has no seat.
+function placeNextTo(plan, aId, bId) {
+  const a = locateGuest(plan, aId), b = locateGuest(plan, bId);
+  if (!a || !b || !b.table) return false;
+  const table = b.table;
+  const spots = neighbourSeats(table, b.index);
+  if (a.table === table && spots.includes(a.index)) return true;
+  const empty = spots.find(j => !table.seats[j]);
+  if (empty != null) {
+    takeOut(a);
+    table.seats[empty] = a.guest;
+  } else if (spots.length) {
+    const j = spots[0];
+    a.list[a.index] = table.seats[j];
+    table.seats[j] = a.guest;
+  } else { // a one-seat table: add a chair beside b
+    takeOut(a);
+    table.seats.splice(b.index + 1, 0, a.guest);
+  }
+  return true;
+}
+
+// Seats everyone on the unseated list who fits, in the free seats that
+// best suit their seating preferences. Returns { seated, left }: how many
+// were seated and how many still need a seat.
+function seatUnseated(plan) {
+  let seated = 0, left = 0;
+  for (const guest of [...plan.unseated]) {
+    const table = tableWithRoomFor(plan, guest.id);
+    if (!table) { left++; continue; }
+    plan.unseated.splice(plan.unseated.indexOf(guest), 1);
+    table.seats[bestSeatAt(plan, table, guest.id)] = guest;
+    seated++;
+  }
+  return { seated, left };
+}
+
 // For auto-seating: the best table with a free seat for this guest (one
 // where people they should sit with already are, never one with someone
 // they should be kept apart from), or null if there's nowhere.

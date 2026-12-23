@@ -41,6 +41,9 @@ document.getElementById("guestListBtn").addEventListener("click", openGuestListD
 const feedbackBtn = document.getElementById("feedbackBtn");
 feedbackBtn.hidden = !feedbackReady();
 feedbackBtn.addEventListener("click", openFeedbackDialog);
+const askBtn = document.getElementById("askBtn");
+askBtn.hidden = !askReady();
+askBtn.addEventListener("click", openAskDialog);
 document.getElementById("addTable").addEventListener("click", () => focusTable(addTable(null, viewport.visibleCentre())));
 
 

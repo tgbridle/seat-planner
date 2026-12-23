@@ -27,6 +27,7 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - Set the venue capacity and see how many places are left.
 - Keep several events. They save automatically, with undo and redo, and can be backed up to a file and restored.
 - Every new event (the first visit, "+", "New event", or deleting the last event) starts with a menu of three ways to begin: your own plan, the sample wedding, or a guest list. Press outside it or Escape to start from the empty plan instead.
+- Ask for a change in your own words, like "Split all guests evenly across the tables", "Remove all tables but keep the guests", "Go down to 2 tables" or "Keep Peter away from Ruth". Claude (Anthropic's AI) chooses from a fixed menu of the app's own actions: tables (add, remove, clear, seats, shape, rename), sharing guests out evenly, merging into fewer tables, auto-seating, guests (add, move, swap, seat next to, delete, rename, notes), preferences, venue capacity and the event's name. A preview says exactly what will change before anything does, anything it can't do is explained, and one Undo puts it all back. Sharing out evenly moves as few people as it can and keeps people who should sit together at one table.
 - Explore a sample wedding, share a view-only link, and send feedback.
 - On phones, "Table plan" and "Guest list" tabs switch between the floor plan and the guest list, each using the whole screen. Adding a table from the guest list keeps you on the list. Adding a guest opens a panel just above the keyboard, over a dimmed screen. To rename a table, tap the pencil (or the name) in its options at the bottom of the screen; the name is edited there, just above the keyboard, so it stays in view.
 - A short loading screen shows while the app starts, so a half-built page never appears.
@@ -36,6 +37,7 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - **Accounts:** plans are saved in the browser on that device, so they don't follow you to another computer. Use "Download a backup" (the person icon) to move them.
 - **Sharing:** a share link holds a snapshot of the plan inside the link itself. Later changes need a new link. Notes and seating preferences are private and left out. Inviting editors needs online accounts and is marked "coming soon".
 - **Feedback:** the Feedback button stays hidden until a Google Form is connected in `js/feedback.js`.
+- **Ask box:** hidden on the live site until its server is set up (see `worker/README.md`). It sends the request and the guests' names and notes to Claude, needs a connection, and has a daily limit per visitor. It can't move tables around the floor plan.
 
 ## How it's built
 
@@ -64,9 +66,13 @@ Plain HTML, CSS and JavaScript, with no framework and no build step.
 | `js/share.js` | Share links and the view-only mode |
 | `js/dialogs.js` | The welcome / starter menu for new events, and the conflicts list |
 | `js/feedback.js` | The feedback form (sent to a Google Form) |
+| `js/ask-actions.js` | The Ask box's actions: what Claude is told, checking its answer, carrying it out |
+| `js/ask.js` | The Ask box itself: the request, the preview, "Do it" |
 | `js/main.js` | Starts the app and connects everything |
 
 The scripts load in that order, and each file uses what the files above it define. The spreadsheet reader ([SheetJS](https://sheetjs.com)) is only downloaded when someone imports a file.
+
+`worker/` is the Ask box's server: a small Cloudflare Worker that holds the Claude API key and asks Claude. It has its own README, with the one-time setup.
 
 ## Run it locally
 

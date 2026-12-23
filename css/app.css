@@ -1575,6 +1575,33 @@ button.conflict-badge:hover { filter: brightness(1.1); transform: scale(1.08); }
   font-weight: 600;
 }
 .auto-seat:hover { opacity: 0.88; }
+
+/* ---------- Ask for a change ---------- */
+/* Looks like a box to type in, so it's clear you can just say what you want */
+.ask-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--muted);
+  text-align: left;
+}
+.ask-open:hover { border-color: var(--accent); color: var(--ink); }
+.ask-open svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.ask-input { display: block; margin-top: 14px; resize: vertical; font: inherit; line-height: 1.4; }
+.ask-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ask-examples .chip { font-weight: 500; font-size: 0.8rem; }
+.dialog .ask-request { margin: 4px 0 10px; font-style: italic; }
+.ask-steps, .ask-cannot { margin: 12px 0 4px; padding-left: 20px; line-height: 1.5; }
+.ask-steps li { margin-bottom: 6px; }
+.ask-steps li.skipped, .ask-cannot li { color: var(--muted); }
+.ask-cannot { padding: 10px 12px 10px 28px; border-radius: 10px; background: var(--accent-soft); }
+.dialog .ask-warn { margin-top: 8px; color: var(--danger); }
 .auto-seat svg { width: 16px; height: 16px; }
 .unseated-title { white-space: nowrap; }
 

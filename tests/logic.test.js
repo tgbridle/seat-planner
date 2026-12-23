@@ -311,4 +311,79 @@ async function section(name, run) {
     ok(same(byColumn.tables.map(t => t.name), ['Table 1', 'Table 2', 'Table 10']), 'a Table column makes the tables it names, in a natural order');
     ok(byColumn.unseated.length === 1 && byColumn.unseated[0].name === 'D', '...and anyone without a table goes on the guest list');
   });
+
+  // ================= The Ask box =================
+  // Claude's answer is a list of actions using labels (G1, T1); the app
+  // checks them and carries them out on a copy for the preview.
+  await section("Ask box", async () => {
+    const { app, plan } = sample();
+    const ctx = app.askContext(plan());
+    const label = name => [...ctx.refs.guests].find(([, id]) => app.allGuests(plan()).find(g => g.id === id).name === name)[0];
+    const T = name => [...ctx.refs.tables].find(([, id]) => app.findTable(plan(), id).name === name)[0];
+    ok(ctx.text.includes('T2 "Family" (round, 8 seats, 7 seated)'), 'Claude sees each table with a label, shape, seats and who sits there');
+    ok(/G\d+ Priya Shah \[note: Maid of honour\. Vegetarian\.\]/.test(ctx.text), '...guests with labels and notes');
+    ok(ctx.text.includes(`${label('Peter Clarke')} differentTable ${label('Ruth Clarke')}`), '...and the preferences');
+    ok(!ctx.text.includes(app.allGuests(plan())[0].id), "...but never the plan's own ids");
+
+    // Checking what comes back
+    const check = raw => app.checkAskActions(raw, ctx.refs);
+    const good = check([{ type: 'move_guests', guests: [label('Ben Clarke')], table: T('Work') }]);
+    ok(good.actions.length === 1 && good.actions[0].table === app.findTable(plan(), ctx.refs.tables.get(T('Work'))).id, 'labels are swapped for the real ids');
+    const bad = check([
+      { type: 'move_guests', guests: ['G999'], table: 'T1' },           // no such guest
+      { type: 'set_seats', tables: ['T1'], seats: 5000 },                 // too many seats
+      { type: 'launch_rockets' },                                         // not on the menu
+      { type: 'add_preference', rule: 'nearTheBar', a: 'G1', b: 'G2' },   // not a real preference
+      { type: 'add_tables', count: 2, shape: 'hexagon', seats: null },    // odd shape: falls back
+      'nonsense',
+    ]);
+    ok(bad.dropped === 5 && bad.actions.length === 1 && bad.actions[0].shape === null, 'unknown labels, actions, preferences and silly numbers are dropped');
+    ok(check(Array(60).fill({ type: 'auto_seat' })).actions.length === app.ASK_MAX_ACTIONS, 'only so many actions are taken from one answer');
+    ok(check(undefined).actions.length === 0, 'a missing answer is just nothing to do');
+
+    // A preview is run on a copy, so the plan itself doesn't change
+    const run = raw => { const copy = structuredClone(plan()); return { copy, results: app.runAskActions(copy, check(raw).actions) }; };
+    const before = JSON.stringify(plan());
+    run([{ type: 'remove_tables', tables: [T('Work')] }]);
+    ok(JSON.stringify(plan()) === before, 'previewing leaves the real plan alone');
+
+    // Split evenly: few moves, the unseated get seats, couples stay together
+    const split = run([{ type: 'split_evenly', tables: [], include_unseated: true }]);
+    const counts = split.copy.tables.map(t => app.guestsOf(t).length);
+    ok(Math.max(...counts) - Math.min(...counts) <= 1 && split.copy.unseated.length === 0, 'split evenly: every table within one of the others, and everyone seated');
+    const where = (p, name) => app.locateGuest(p, app.allGuests(p).find(g => g.name === name).id).table;
+    ok(where(split.copy, 'Ava Thompson') === where(split.copy, 'Noah Thompson'), '...keeping two who should share a table together');
+    ok(app.findConflicts(split.copy).length <= app.findConflicts(plan()).length, '...without adding conflicts');
+    const settled = run([{ type: 'split_evenly', tables: [], include_unseated: true }]).copy;
+    const again = app.runAskActions(settled, check([{ type: 'split_evenly', tables: [], include_unseated: true }]).actions);
+    ok(again[0].failed && /already shared out evenly/.test(again[0].text), '...and says so when everyone is already shared out');
+
+    // Consolidate: down to 2, keeping the table asked for
+    const two = run([{ type: 'consolidate', count: 2, keep: [T('Top Table')] }]).copy;
+    ok(two.tables.length === 2 && two.tables.some(t => t.name === 'Top Table'), 'consolidate: two tables left, including the one asked for');
+    ok(app.allGuests(two).length === 36 && two.unseated.length === 4, '...and no one is lost (the 4 unseated stay unseated)');
+    ok(two.tables.every(t => t.seats.length >= app.guestsOf(t).length), '...tables grow to fit');
+    ok(run([{ type: 'consolidate', count: 9, keep: [] }]).results[0].failed, '...and asking for more tables than there are does nothing');
+
+    // Remove every table, keeping the guests
+    const bare = run([{ type: 'remove_tables', tables: [...ctx.refs.tables.keys()] }]);
+    ok(bare.copy.tables.length === 1 && bare.copy.unseated.length === 36, 'removing every table keeps all 36 guests, and leaves one empty table');
+    ok(/new, empty one/.test(bare.results[0].text), '...and the preview says so');
+
+    // Guests and preferences
+    const people = run([
+      { type: 'add_guests', names: ['Aunt May', '  '], table: T('Neighbours') },
+      { type: 'add_preference', rule: 'nextTo', a: label('Peter Clarke'), b: label('Ruth Clarke') },
+      { type: 'seat_next_to', guest: label('Isla Byrne'), next_to: label('Uncle Frank') },
+      { type: 'swap_guests', a: label('Ben Clarke'), b: label('Rachel Kim') },
+      { type: 'delete_guests', guests: [label('Uncle Frank')] },
+    ]);
+    ok(where(people.copy, 'Aunt May').name === 'Neighbours', 'add guests: a new guest at the table asked for (blank names ignored)');
+    const pr = people.copy.rules.filter(r => [r.a, r.b].sort().join() === [ctx.refs.guests.get(label('Peter Clarke')), ctx.refs.guests.get(label('Ruth Clarke'))].sort().join());
+    ok(pr.length === 1 && pr[0].type === 'nextTo', 'a new preference replaces one that contradicts it');
+    ok(people.results[2].failed && /doesn't have a seat yet/.test(people.results[2].text), "seating someone next to an unseated guest is skipped, and says why");
+    ok(where(people.copy, 'Ben Clarke').name === 'Work' && where(people.copy, 'Rachel Kim').name === 'Family', 'swap: two guests swap seats');
+    ok(!app.allGuests(people.copy).some(g => g.name === 'Uncle Frank'), 'delete: the guest is gone from the plan');
+    ok(app.nameList(['A', 'B', 'C', 'D', 'E', 'F']) === 'A, B, C and 3 others', 'long lists of names are shortened');
+  });
 })();

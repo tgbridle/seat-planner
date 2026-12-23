@@ -358,6 +358,30 @@ function insertGuest(plan, guest, tableId, anchorId, after) {
   }
 }
 
+// Sets how many chairs a table has, adding empty ones or taking empty ones
+// away. It can't go below the number of people sat there, or above
+// MAX_SEATS. Returns the number it ended up with. New chairs go along the
+// sides; an empty end chair is the first to go.
+function resizeTable(table, count) {
+  const target = clamp(Math.round(count), Math.max(1, guestsOf(table).length), MAX_SEATS);
+  while (table.seats.length < target) table.seats.splice(sideRange(table)[1], 0, null);
+  while (table.seats.length > target) {
+    if (dropEmptyEnd(table, "right") || dropEmptyEnd(table, "left")) continue;
+    table.seats.splice(emptySideChair(table), 1);
+  }
+  return target;
+}
+
+// A plan always has a table: if the last one went, a new, empty one
+// takes its place. Returns true if it had to add one.
+function keepATable(plan) {
+  if (plan.tables.length) return false;
+  const fresh = createPlan("");
+  plan.tables = fresh.tables;
+  plan.nextTable = fresh.nextTable;
+  return true;
+}
+
 function newTable(plan, shape, seatCount) {
   return { id: uid(), name: "Table " + plan.nextTable++, shape, x: null, y: null, seats: Array(seatCount).fill(null) };
 }

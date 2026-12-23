@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <!-- Only run code and styles from this site, the spreadsheet library and
-       Google Fonts, and only send data to Google Forms (for feedback).
+       Google Fonts, and only send data to Google Forms (for feedback) and
+       the Ask box's server (a Cloudflare Worker; on the laptop, its stand-in).
        A safety net in case a shared plan contains anything nasty. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://*.workers.dev http://localhost:8787; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Seat Planner</title>
   <link rel="icon" href="data:,">
   <meta name="description" content="Plan your wedding seating: arrange guests around tables with ease.">
@@ -142,6 +143,11 @@
             Import guest list
           </button>
         </div>
+        <!-- Shown once there's a server to ask (see js/ask.js) -->
+        <button class="ask-open edit-only" id="askBtn" hidden title="Say what you'd like to change, in your own words">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17l.6 1.4L21 19l-1.4.6L19 21l-.6-1.4L17 19l1.4-.6z"/></svg>
+          <span>Ask for a change…</span>
+        </button>
       </div>
       <div id="list"></div>
     </aside>
@@ -175,6 +181,8 @@
 <script src="js/share.js" defer></script>
 <script src="js/dialogs.js" defer></script>
 <script src="js/feedback.js" defer></script>
+<script src="js/ask-actions.js" defer></script>
+<script src="js/ask.js" defer></script>
 <script src="js/main.js" defer></script>
 </body>
 </html>

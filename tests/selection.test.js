@@ -79,7 +79,7 @@ const ok = (name, v) => console.log((v ? 'PASS ' : 'FAIL ') + name);
   await W.locator('.surface').click(); await q.waitForTimeout(150);
   await W.locator('.table-menu input').click(); await q.mouse.move(1200, 500); await q.waitForTimeout(700);
   ok('desktop: stays selected while typing in its seat box', await q.locator('.table-wrap.selected', {hasText:'Work'}).count() === 1);
-  await q.locator('.stats').click(); await q.waitForTimeout(200);
+  await q.locator('.stats').click({ position: { x: 6, y: 6 } }); await q.waitForTimeout(200); // a plain corner, not a button
   ok('desktop: clicking the side panel deselects', await q.locator('.table-wrap.selected').count() === 0);
   await W.locator('.surface').click(); await q.keyboard.press('Escape'); await q.waitForTimeout(150);
   ok('desktop: Escape deselects', await q.locator('.table-wrap.selected').count() === 0);

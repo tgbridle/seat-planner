@@ -1,0 +1,17 @@
+﻿{
+  "name": "seat-planner-ask",
+  "private": true,
+  "type": "module",
+  "description": "The server behind Seat Planner's Ask box: a Cloudflare Worker that asks Claude.",
+  "scripts": {
+    "local": "node local.js",
+    "eval": "node eval/run.js",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

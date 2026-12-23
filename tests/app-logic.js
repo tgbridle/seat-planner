@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILES = ['util', 'model', 'geometry', 'rules', 'sample', 'storage', 'store', 'share', 'import'];
+const FILES = ['util', 'model', 'geometry', 'rules', 'sample', 'storage', 'store', 'share', 'import', 'ask-actions'];
 
 // Anything: any property, call or `new` gives back another stand-in. A
 // promise from the page (fonts loading, say) just never finishes.

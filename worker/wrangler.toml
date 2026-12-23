@@ -1,0 +1,17 @@
+# The Cloudflare Worker behind the "Ask" box. See README.md in this folder.
+name = "seat-planner-ask"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# A few requests a minute per visitor.
+[[ratelimits]]
+name = "ASK_LIMITER"
+namespace_id = "1001"
+simple = { limit = 6, period = 60 }
+
+# A daily limit per visitor needs somewhere to count. Create it with
+#   npx wrangler kv namespace create ASK_COUNTS
+# then paste the id it prints below and remove the # signs.
+# [[kv_namespaces]]
+# binding = "ASK_COUNTS"
+# id = ""
