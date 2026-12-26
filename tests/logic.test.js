@@ -385,5 +385,34 @@ async function section(name, run) {
     ok(where(people.copy, 'Ben Clarke').name === 'Work' && where(people.copy, 'Rachel Kim').name === 'Family', 'swap: two guests swap seats');
     ok(!app.allGuests(people.copy).some(g => g.name === 'Uncle Frank'), 'delete: the guest is gone from the plan');
     ok(app.nameList(['A', 'B', 'C', 'D', 'E', 'F']) === 'A, B, C and 3 others', 'long lists of names are shortened');
+
+    // Names that could be more than one guest: the app asks, whatever
+    // Claude answered (it took "Sam" to be Sam Turner 3 times out of 3).
+    const p = plan();
+    const id = name => app.allGuests(p).find(g => g.name === name).id;
+    const words = request => app.askAmbiguousNames(p, request).map(u => `${u.word}: ${u.guests.map(g => g.name).join(', ')}`);
+    ok(same(words('Move Sam to the Neighbours table'), ['Sam: Samuel Okafor, Sam Turner']), '"Sam" could be Sam Turner or Samuel Okafor');
+    ok(same(words('move sam to work'), ['sam: Samuel Okafor, Sam Turner']), '...in lower case too');
+    ok(same(words('Move Sam Turner to the Neighbours table'), []), 'a surname after the first name settles it');
+    ok(same(words("Put Sam Okafor's chair by the door"), []), '...also with an apostrophe s');
+    ok(same(words('Move Dan to the Work table'), []), 'a short form that fits one guest is fine (Dan: Daniel Okafor)');
+    ok(same(words('Seat Emma, Kate, Joe and Chris together'), []), 'names that fit one guest each are fine');
+    ok(same(words('Move all the Clarkes to the Work table'), []), 'surnames for a family are fine');
+    const work = p.tables.find(t => t.name === 'Work').id, neighbours = p.tables.find(t => t.name === 'Neighbours').id;
+    const moveSam = [{ type: 'move_guests', guests: [id('Sam Turner')], table: neighbours }];
+    const heldSam = app.holdAmbiguous(p, 'Move Sam to the Neighbours table', moveSam);
+    ok(heldSam.actions.length === 0 && heldSam.held === 1, 'moving "Sam" is held back');
+    ok(same(heldSam.notes, ['“Sam” could be Samuel Okafor or Sam Turner. Ask again with their full name.']), '...and the preview asks which one');
+    const mixed = app.holdAmbiguous(p, 'Move Sam and Ben to Work', [
+      { type: 'move_guests', guests: [id('Ben Clarke')], table: work },
+      { type: 'seat_next_to', a: id('Samuel Okafor'), b: id('Ben Clarke') },
+      { type: 'rename_event', name: 'Party' },
+    ]);
+    ok(same(mixed.actions.map(a => a.type), ['move_guests', 'rename_event']), 'only the actions involving one of the Sams are held back');
+    ok(app.holdAmbiguous(p, 'Move Sam Turner to Neighbours', moveSam).actions.length === 1, 'with a full name nothing is held back');
+    ok(app.holdAmbiguous(p, 'Add Sam Smith to the Work table', [{ type: 'add_guests', names: ['Sam Smith'], table: work }]).actions.length === 1,
+      'adding a new guest called Sam is never held back');
+    ok(app.nameCouldBe('kate', 'katherine') && app.nameCouldBe('bob', 'robert') && !app.nameCouldBe('jo', 'joseph'),
+      'common nicknames count, but two-letter starts don\'t');
   });
 })();

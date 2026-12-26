@@ -75,6 +75,22 @@ const counts = page => page.evaluate(() => ({
     await click(page.locator('.dialog-foot .btn', { hasText: 'Back' })); await page.waitForTimeout(200);
     ok(await input.inputValue() === 'Move the top table nearer the door', `${name}: Back keeps what was typed`);
 
+    // "Sam" could be Sam Turner or Samuel Okafor: the app asks, even though
+    // Claude's answer picked one
+    const sam = await page.evaluate(() => {
+      const id = allGuests(store.plan).find(g => g.name === 'Sam Turner').id;
+      return [...askContext(store.plan).refs.guests].find(([, v]) => v === id)[0];
+    });
+    await page.unroute(ASK);
+    await fakeServer(page, { reply: "I'll move Sam.", actions: [{ type: 'move_guests', guests: [sam], table: 'T5' }], cannot: [] });
+    await input.fill('Move Sam to the Neighbours table');
+    await click(page.locator('.dialog-foot .btn.primary', { hasText: 'Ask' }));
+    await page.locator('.ask-cannot').waitFor();
+    ok(/“Sam” could be Samuel Okafor or Sam Turner/.test(await page.locator('.ask-cannot').textContent()), `${name}: a name that could be two guests asks which one`);
+    ok(await page.locator('.dialog-foot .btn', { hasText: 'Do it' }).count() === 0, `${name}: ...and moves no one`);
+    ok(!(await page.locator('.dialog-body.ask').textContent()).includes("I'll move Sam"), `${name}: ...without showing Claude's sentence about moving Sam`);
+    await click(page.locator('.dialog-foot .btn', { hasText: 'Back' })); await page.waitForTimeout(200);
+
     // The server is busy, then down
     await page.unroute(ASK);
     await fakeServer(page, { error: 'busy' }, 429);

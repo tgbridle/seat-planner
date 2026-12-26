@@ -158,6 +158,82 @@ function checkAskAction(a, refs) {
   return null;
 }
 
+// ----- Names that could mean more than one guest -----
+// Claude tends to take "Sam" to mean Sam Turner when there's also a Samuel,
+// so the app checks for itself: a first name on its own that could be more
+// than one guest holds back any action involving those guests, and the
+// preview asks which one was meant.
+
+// Common short forms that aren't just the start of the full name.
+const ASK_NICKNAMES = {
+  abby: ["abigail"], alex: ["alexander", "alexandra", "alexis"], andy: ["andrew"], becky: ["rebecca"],
+  beth: ["elizabeth", "bethany"], betty: ["elizabeth"], bill: ["william"], billy: ["william"],
+  bob: ["robert"], bobby: ["robert"], charlie: ["charles", "charlotte"], chuck: ["charles"],
+  dick: ["richard"], ed: ["edward", "edwin", "edmund"], eddie: ["edward"], harry: ["henry", "harold"],
+  jack: ["john", "jackson"], jim: ["james"], jimmy: ["james"], jamie: ["james"], jen: ["jennifer"],
+  jenny: ["jennifer"], kate: ["katherine", "catherine", "kathryn", "katie"], katie: ["katherine", "catherine", "kathryn"],
+  kathy: ["katherine", "catherine", "kathryn"], liz: ["elizabeth"], lizzie: ["elizabeth"], maggie: ["margaret"],
+  meg: ["margaret", "megan"], mike: ["michael"], mick: ["michael"], nick: ["nicholas", "nicola"],
+  peggy: ["margaret"], rick: ["richard"], rob: ["robert"], sandy: ["alexander", "alexandra", "sandra"],
+  steve: ["stephen", "steven"], sue: ["susan", "suzanne"], ted: ["edward", "theodore"], tom: ["thomas"],
+  tony: ["anthony"], will: ["william"],
+};
+
+function nameCouldBe(word, first) {
+  return word === first || (word.length >= 3 && first.startsWith(word)) || (ASK_NICKNAMES[word] || []).includes(first);
+}
+
+// The words in a request that could each mean more than one guest, with
+// those guests: [{ word, guests: [guest, ...] }]. A surname straight after
+// the name ("Sam Turner") settles it.
+function askAmbiguousNames(plan, request) {
+  const words = String(request || "").match(/[\p{L}'’-]+/gu) || [];
+  const people = allGuests(plan).map(g => {
+    const parts = g.name.toLowerCase().split(/\s+/).filter(Boolean);
+    return { guest: g, first: parts[0] || "", rest: parts.slice(1) };
+  });
+  const found = new Map();
+  words.forEach((raw, i) => {
+    const word = raw.toLowerCase();
+    if (word.length < 2 || found.has(word)) return;
+    const matches = people.filter(p => nameCouldBe(word, p.first));
+    if (matches.length < 2) return;
+    const next = (words[i + 1] || "").toLowerCase().replace(/['’]s$/, "");
+    if (next.length >= 2 && matches.filter(p => p.rest.some(s => s.startsWith(next))).length === 1) return;
+    found.set(word, { word: raw, guests: matches.map(p => p.guest) });
+  });
+  return [...found.values()];
+}
+
+// The guest ids an action (after checkAskActions) refers to.
+function askActionGuests(a) {
+  return [...(a.guests || []), a.guest, a.a, a.b].filter(Boolean);
+}
+
+// Holds back the actions that involve a guest an ambiguous name could mean.
+// Returns { actions, held, notes }.
+function holdAmbiguous(plan, request, actions) {
+  const unclear = askAmbiguousNames(plan, request);
+  const kept = [], notes = [];
+  let held = 0;
+  for (const action of actions) {
+    const ids = askActionGuests(action);
+    const hit = unclear.filter(u => u.guests.some(g => ids.includes(g.id)));
+    if (!hit.length) { kept.push(action); continue; }
+    held++;
+    for (const u of hit) {
+      const note = `“${u.word}” could be ${orList(u.guests.map(g => g.name))}. Ask again with their full name.`;
+      if (!notes.includes(note)) notes.push(note);
+    }
+  }
+  return { actions: kept, held, notes };
+}
+
+// "Anna or Ben", "Anna, Ben or Cat".
+function orList(names) {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
 // ----- Carrying them out -----
 
 // "Anna", "Anna and Ben", "Anna, Ben and Cat", "Anna, Ben and 5 others".

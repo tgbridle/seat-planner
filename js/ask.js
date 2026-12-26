@@ -101,7 +101,10 @@ async function askServer(request, plan) {
 
 // What will change, in plain words, with "Do it" and "Back".
 function showAskPreview(request, answer, refs) {
-  const { actions, dropped } = checkAskActions(answer.actions, refs);
+  const checked = checkAskActions(answer.actions, refs);
+  const { dropped } = checked;
+  // A first name that could be more than one guest: ask, don't guess.
+  const { actions, held, notes: unclear } = holdAmbiguous(store.plan, request, checked.actions);
   const preview = structuredClone(store.plan);
   const before = findConflicts(store.plan).length;
   const results = runAskActions(preview, actions);
@@ -113,7 +116,7 @@ function showAskPreview(request, answer, refs) {
   body.append(el("h2", "serif", doable.length ? "Here's what will change" : "Nothing to change"));
   body.append(el("p", "ask-request", `“${request}”`));
   const reply = cleanText(answer.reply, 300);
-  if (reply && doable.length) body.append(el("p", null, reply));
+  if (reply && doable.length && !held) body.append(el("p", null, reply)); // it may name someone held back
 
   if (results.length) {
     const list = el("ul", "ask-steps");
@@ -123,7 +126,7 @@ function showAskPreview(request, answer, refs) {
   if (doable.length && after > before) {
     body.append(el("p", "ask-warn", `This leaves ${plural(after, "seating conflict")}. You can fix ${after === 1 ? "it" : "them"} afterwards.`));
   }
-  const notes = [...cannot];
+  const notes = [...unclear, ...cannot];
   if (dropped) notes.push("Part of the answer didn't match your plan, so it's been left out.");
   if (!results.length && !notes.length) notes.push("I couldn't find a change to make from that. Try saying it another way.");
   if (notes.length) {

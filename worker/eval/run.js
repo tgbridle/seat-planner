@@ -25,17 +25,20 @@ const PRICE = { in: 0.10, out: 0.50 };
 
 // The sample wedding, and Claude's answer carried out on it, with helpers
 // for the checks in commands.js.
-export function outcome(app, before, answer, refs) {
+export function outcome(app, before, answer, refs, request = "") {
   const plan = structuredClone(before);
-  const { actions, dropped } = app.checkAskActions(answer.actions, refs);
+  const checked = app.checkAskActions(answer.actions, refs);
+  const { dropped } = checked;
+  // As in the app: names that could be more than one guest are held back.
+  const { actions, notes } = app.holdAmbiguous(before, request, checked.actions);
   const results = app.runAskActions(plan, actions);
   const guest = name => app.allGuests(plan).find(g => g.name === name) || null;
   const idOf = name => (guest(name) || {}).id;
   return {
     plan, before, actions, dropped, results,
-    cannot: answer.cannot || [],
+    cannot: [...notes, ...(answer.cannot || [])],
     types: actions.map(a => a.type),
-    declined: actions.length === 0 && (answer.cannot || []).length > 0,
+    declined: actions.length === 0 && notes.length + (answer.cannot || []).length > 0,
     guest,
     table: name => plan.tables.find(t => t.name === name) || null,
     at: name => { const found = guest(name) && app.locateGuest(plan, idOf(name)); return found && found.table ? found.table.name : null; },
@@ -76,7 +79,7 @@ async function main() {
         answer = await askClaude(client, c.request, context.text);
         tokensIn += answer.usage.input_tokens + (answer.usage.cache_read_input_tokens || 0) + (answer.usage.cache_creation_input_tokens || 0);
         tokensOut += answer.usage.output_tokens;
-        r = outcome(app, plan, answer, context.refs);
+        r = outcome(app, plan, answer, context.refs, c.request);
         pass = !r.dropped && !!c.check(r);
       } catch (err) {
         error = err.message;
