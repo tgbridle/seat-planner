@@ -14,7 +14,7 @@ browser.
 | `src/ask.js` | The instructions for Claude, and the menu of actions it must answer with |
 | `src/index.js` | The Worker: only answers the Seat Planner site, limits requests per visitor, calls Claude |
 | `local.js` | A stand-in for the laptop, at http://localhost:8787/ask (`--pretend` answers without Claude) |
-| `eval/commands.js` | About 40 requests for the sample wedding, each with a check of the right result |
+| `eval/commands.js` | 41 requests for the sample wedding, each with a check of the right result |
 | `eval/run.js` | Runs them against the real Claude and prints a score |
 | `wrangler.toml` | Cloudflare settings: name, per-minute limit, daily limit |
 
@@ -72,7 +72,7 @@ password into a chat.
 - `node local.js --pretend`: try the screens with scripted answers. Free.
 - `node local.js`: the real Claude, with your own credentials on this
   computer (`ant auth login`, or `ANTHROPIC_API_KEY`).
-- `node eval/run.js`: the command test set, about 2p a run. Run it after
+- `node eval/run.js`: the command test set, about 2p a run (add `--runs 3` to try each request 3 times, about 5p, for a steadier score). Run it after
   changing the instructions in `src/ask.js`, and keep the score in the Notion
   build notes. Without credentials on this computer, run
   `powershell -ExecutionPolicy Bypass -File eval\run-with-key.ps1` instead:

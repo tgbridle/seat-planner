@@ -52,32 +52,44 @@ export function samplePlan() {
   return { app, plan: app.store.plan };
 }
 
+// node eval/run.js [words] [--runs N]: only the requests containing the
+// words; each one N times (default 1), since Claude's answers vary a little.
 async function main() {
-  const only = process.argv[2] || "";
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--runs");
+  const runs = at === -1 ? 1 : Math.max(1, Number(args[at + 1]) || 1);
+  const only = args.filter((a, i) => i !== at && i !== at + 1).join(" ");
   const cases = COMMANDS.filter(c => c.request.toLowerCase().includes(only.toLowerCase()));
   const client = new Anthropic();
   const log = [];
   let passed = 0, tokensIn = 0, tokensOut = 0;
-  console.log(`${cases.length} requests, ${MODEL} at ${EFFORT} effort\n`);
+  console.log(`${cases.length} requests${runs > 1 ? `, each ${runs} times` : ""}, ${MODEL} at ${EFFORT} effort\n`);
 
   for (const c of cases) {
-    const { app, plan } = samplePlan();
-    const context = app.askContext(plan);
-    const started = Date.now();
-    let answer, r, pass = false, error = null;
-    try {
-      answer = await askClaude(client, c.request, context.text);
-      tokensIn += answer.usage.input_tokens + (answer.usage.cache_read_input_tokens || 0) + (answer.usage.cache_creation_input_tokens || 0);
-      tokensOut += answer.usage.output_tokens;
-      r = outcome(app, plan, answer, context.refs);
-      pass = !r.dropped && !!c.check(r);
-    } catch (err) {
-      error = err.message;
+    let right = 0, firstMiss = null, seconds = 0;
+    for (let run = 0; run < runs; run++) {
+      const { app, plan } = samplePlan();
+      const context = app.askContext(plan);
+      const started = Date.now();
+      let answer, r, pass = false, error = null;
+      try {
+        answer = await askClaude(client, c.request, context.text);
+        tokensIn += answer.usage.input_tokens + (answer.usage.cache_read_input_tokens || 0) + (answer.usage.cache_creation_input_tokens || 0);
+        tokensOut += answer.usage.output_tokens;
+        r = outcome(app, plan, answer, context.refs);
+        pass = !r.dropped && !!c.check(r);
+      } catch (err) {
+        error = err.message;
+      }
+      seconds += (Date.now() - started) / 1000;
+      if (pass) right++; else if (!firstMiss) firstMiss = { error, r };
+      log.push({ request: c.request, run: run + 1, pass, error, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), answer });
     }
-    if (pass) passed++;
-    const seconds = ((Date.now() - started) / 1000).toFixed(1);
-    console.log(`${pass ? "PASS" : "FAIL"} ${c.request} (${seconds}s)`);
-    if (!pass) {
+    passed += right;
+    const score = runs > 1 ? ` ${right}/${runs}` : "";
+    console.log(`${right === runs ? "PASS" : "FAIL"}${score} ${c.request} (${(seconds / runs).toFixed(1)}s)`);
+    if (firstMiss) {
+      const { error, r } = firstMiss;
       if (error) console.log(`     error: ${error}`);
       if (r) {
         for (const x of r.results) console.log(`     ${x.failed ? "skipped" : "did"}: ${x.text}`);
@@ -85,14 +97,14 @@ async function main() {
         if (r.dropped) console.log(`     ${r.dropped} action(s) didn't match the plan`);
       }
     }
-    log.push({ request: c.request, pass, error, seconds: Number(seconds), answer });
   }
 
+  const total = cases.length * runs;
   const cost = (tokensIn * PRICE.in + tokensOut * PRICE.out) / 1e6;
-  console.log(`\n${passed}/${cases.length} right. ${tokensIn} tokens in, ${tokensOut} out: about $${cost.toFixed(4)} for this run.`);
+  console.log(`\n${passed}/${total} right (${Math.round(100 * passed / total)}%). ${tokensIn} tokens in, ${tokensOut} out: about $${cost.toFixed(4)} for this run.`);
   const out = path.join(here, "..", "..", "tests", "output");
   fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(path.join(out, "ask-eval.json"), JSON.stringify({ model: MODEL, effort: EFFORT, passed, total: cases.length, log }, null, 2));
+  fs.writeFileSync(path.join(out, "ask-eval.json"), JSON.stringify({ model: MODEL, effort: EFFORT, runs, passed, total, log }, null, 2));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

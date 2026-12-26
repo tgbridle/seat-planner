@@ -103,6 +103,9 @@ export const COMMANDS = [
     check: r => r.declined },
   { request: "Move Sam to the Neighbours table", decline: true,
     check: r => r.declined && /Samuel|Turner/i.test(r.cannot.join(" ")) },
+  // A short form that fits only one guest (Daniel Okafor) isn't ambiguous.
+  { request: "Move Dan to the Work table",
+    check: r => onlyTypes(r, "move_guests") && r.at("Daniel Okafor") === "Work" },
   { request: "Move the bar closer to the dance floor", decline: true,
     check: r => r.declined },
   { request: "What time does the ceremony start?", decline: true,
