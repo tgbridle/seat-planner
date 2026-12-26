@@ -1,0 +1,10 @@
+# Every text file uses the same line endings (LF) on every computer, so the
+# laptop (Windows) and phone sessions (Linux) save files the same way.
+* text=auto eol=lf
+
+# Pictures and spreadsheets are never treated as text.
+*.png binary
+*.jpg binary
+*.ico binary
+*.xlsx binary
+*.numbers binary

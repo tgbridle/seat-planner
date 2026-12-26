@@ -1,2 +1,17 @@
+# Downloaded tools (npm install puts them here)
 node_modules/
+
+# Test screenshots and results
 tests/output/
+
+# Cloudflare's working folder, and its file for secrets on this computer
+.wrangler/
+.dev.vars*
+
+# Personal Claude settings for one computer (the shared ones are in .claude/launch.json)
+.claude/settings.local.json
+
+# Clutter that Windows and Mac add to folders
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -102,6 +102,25 @@ Finish with a short reply in the same shape every time:
 - what was tested, and what couldn't be
 - the commit link, the live link and the Notion link
 
+## The Ask box's server (`worker/`)
+
+The Ask box sends requests to a Cloudflare Worker (`worker/`, see its README), not to GitHub
+Pages. Pushing to `main` doesn't update it.
+- **After changing anything in `worker/src/`,** publish it from `worker/` with
+  `npx wrangler deploy` (laptop only: it needs Tom's Cloudflare sign-in), and say so in the reply.
+  Cloud sessions can't publish: push the change and tell Tom it's waiting to be published, so
+  GitHub and the live server don't quietly differ.
+- **Changes to what the app expects from Claude** (the actions in `js/ask-actions.js`) must match
+  `worker/src/ask.js`. `node tests/run.js` checks both without calling Claude.
+- **The accuracy test** (`worker/eval/run.js`, 41 requests) calls the real Claude: about 2p a run,
+  or 5p with `--runs 3`. Run it after changing Claude's instructions, but ask Tom first: it spends
+  his credit and needs his key, which he types into
+  `powershell -ExecutionPolicy Bypass -File eval\run-with-key.ps1` himself. Never ask for the key
+  in chat. Put the score in the Notion entry.
+- Claude's answers vary between runs, so judge a change on `--runs 3`, not on one run. A rule that
+  must always hold (like asking "which Sam?") belongs in the app's code, not only in the
+  instructions.
+
 ## Where you're running
 
 - **Claude desktop app:** start the local server with `preview_start` name `seat-planner`. Use
