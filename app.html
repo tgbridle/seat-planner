@@ -7,7 +7,7 @@
        Google Fonts, and only send data to Google Forms (for feedback) and
        the Ask box's server (a Cloudflare Worker; on the laptop, its stand-in).
        A safety net in case a shared plan contains anything nasty. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://*.workers.dev http://localhost:8787; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://seat-planner-ask.tgbprojects.workers.dev http://localhost:8787; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Seat Planner</title>
   <link rel="icon" href="data:,">
   <meta name="description" content="Plan your wedding seating: arrange guests around tables with ease.">

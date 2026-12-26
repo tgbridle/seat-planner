@@ -2,6 +2,10 @@
 name = "seat-planner-ask"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+# Served at https://seat-planner-ask.tgbprojects.workers.dev, with no extra
+# preview addresses.
+workers_dev = true
+preview_urls = false
 
 # A few requests a minute per visitor.
 [[ratelimits]]
@@ -9,9 +13,8 @@ name = "ASK_LIMITER"
 namespace_id = "1001"
 simple = { limit = 6, period = 60 }
 
-# A daily limit per visitor needs somewhere to count. Create it with
-#   npx wrangler kv namespace create ASK_COUNTS
-# then paste the id it prints below and remove the # signs.
-# [[kv_namespaces]]
-# binding = "ASK_COUNTS"
-# id = ""
+# Where the daily limit per visitor is counted (made with
+#   npx wrangler kv namespace create ASK_COUNTS).
+[[kv_namespaces]]
+binding = "ASK_COUNTS"
+id = "cc04291b082c463e92ad83f229e2aca8"

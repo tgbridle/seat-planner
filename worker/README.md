@@ -74,7 +74,15 @@ password into a chat.
   computer (`ant auth login`, or `ANTHROPIC_API_KEY`).
 - `node eval/run.js`: the command test set, about 2p a run. Run it after
   changing the instructions in `src/ask.js`, and keep the score in the Notion
-  build notes.
+  build notes. Without credentials on this computer, run
+  `powershell -ExecutionPolicy Bypass -File eval\run-with-key.ps1` instead:
+  it asks for the key with the typing hidden and forgets it afterwards.
+- After changing anything in `src/`, publish again with `npx wrangler deploy`.
+
+## Where it lives
+
+Published at https://seat-planner-ask.tgbprojects.workers.dev (the app
+calls `/ask` there). Logs while it runs: `npx wrangler tail`.
 
 Opened from localhost, the app always uses the laptop stand-in at
 http://localhost:8787/ask.

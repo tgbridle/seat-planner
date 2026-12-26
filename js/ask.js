@@ -10,7 +10,7 @@
 // (worker/local.js) when the app is opened from localhost.
 
 const ASK_SERVER = {
-  live: "", // https://seat-planner-ask.<your subdomain>.workers.dev
+  live: "https://seat-planner-ask.tgbprojects.workers.dev/ask",
   local: "http://localhost:8787/ask",
 };
 const ASK_TIMEOUT = 45000;

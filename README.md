@@ -37,7 +37,7 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 - **Accounts:** plans are saved in the browser on that device, so they don't follow you to another computer. Use "Download a backup" (the person icon) to move them.
 - **Sharing:** a share link holds a snapshot of the plan inside the link itself. Later changes need a new link. Notes and seating preferences are private and left out. Inviting editors needs online accounts and is marked "coming soon".
 - **Feedback:** the Feedback button stays hidden until a Google Form is connected in `js/feedback.js`.
-- **Ask box:** hidden on the live site until its server is set up (see `worker/README.md`). It sends the request and the guests' names and notes to Claude, needs a connection, and has a daily limit per visitor. It can't move tables around the floor plan.
+- **Ask box:** it sends the request and the guests' names and notes to Claude, needs a connection, and has a daily limit per visitor. It can't move tables around the floor plan.
 
 ## How it's built
 
