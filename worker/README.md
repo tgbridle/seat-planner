@@ -27,8 +27,8 @@ $0.50 out; a request is about 3,000 in and 300 out). The limits:
    asking is switched off for now. This is the real ceiling: $5 is the most
    you can lose.
 2. Only the Seat Planner site (and the laptop copy) can use the server.
-3. Each visitor can ask 6 times a minute and, once the daily counter is set
-   up (step 5), 40 times a day.
+3. Each visitor can ask 6 times a minute and 40 times a day (the daily
+   counter from step 5).
 4. Requests are capped at 500 characters, and answers at 4,000 tokens.
 
 ## One-time setup
