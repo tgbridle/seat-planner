@@ -41,7 +41,8 @@ Brides and grooms planning their wedding who want an easy way to arrange guests 
 
 ## How it's built
 
-Plain HTML, CSS and JavaScript, with no framework and no build step.
+Plain HTML, CSS and JavaScript, with no framework and no build step. For diagrams of how
+every piece fits together, see [docs/architecture.md](docs/architecture.md).
 
 | File | What it does |
 | --- | --- |

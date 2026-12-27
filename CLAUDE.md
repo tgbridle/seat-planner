@@ -95,6 +95,8 @@ Tom's go-ahead before building.
 7. **Enhancements only:** update README.md's "What it does" list and the "What's built" list on
    the Notion Seat Planner page (https://app.notion.com/p/42efc3e84e27816c8347d68dead9994f), and
    the "Known limits" sections if a limit is lifted. Not needed for plain bug fixes.
+   **Any change that adds, removes or re-jobs a file or service** (bug fix or not): update
+   `docs/architecture.md`, the diagrams of how every piece fits together.
 
 Finish with a short reply in the same shape every time:
 - what was wrong or added
